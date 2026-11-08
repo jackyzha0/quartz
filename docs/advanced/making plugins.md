@@ -571,6 +571,7 @@ Key requirements:
 - `render()`: Receives all layout slots (header, sidebars, content, footer) and returns JSX for the inner page structure. Note that `footer` is a `QuartzComponent[]` (an array) — frames should iterate over it with `.map()` to render all footer components.
 - Put the page's content in a `<main>` element (and sidebars in `<aside>`), as the built-in frames do, so screen readers can jump to it.
 - `css` (optional): Frame-specific CSS. Scope it with `.page[data-frame="my-frame"]` selectors to avoid conflicts.
+- `quartzStyles` (optional): Defaults to `true`. Set it to `false` and pages using this frame skip `index.css` and all component CSS, so the frame starts from unstyled HTML. Plugin CSS still loads.
 
 **2. Re-export the frame:**
 
