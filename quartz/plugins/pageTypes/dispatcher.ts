@@ -124,6 +124,7 @@ export function collectTreeTransforms(
   }
 }
 
+/** @internal Exported for testing only. */
 export async function emitPage(
   ctx: BuildCtx,
   slug: FullSlug,
