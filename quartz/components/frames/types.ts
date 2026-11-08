@@ -52,6 +52,11 @@ export interface PageFrame {
    * frame, with the components placed there. It doesn't change how the frame renders.
    */
   slots?: readonly PageFrameSlot[]
+  /**
+   * Whether pages using this frame load Quartz's stylesheets (`index.css` and component CSS). Defaults
+   * to `true`; set it to `false` when the frame brings its own theme. Plugin CSS loads either way.
+   */
+  quartzStyles?: boolean
 }
 
 /** The layout slots a page frame can render. */
