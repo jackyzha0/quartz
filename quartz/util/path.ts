@@ -20,7 +20,6 @@ export {
   slugTag,
   transformInternalLink,
   linkPathDecodes,
-  transformLink,
   normalizeHastElement,
 } from "@quartz-community/utils"
 
@@ -37,7 +36,14 @@ export type {
 // `configuration.slugs` (stripDiacritics) lives in @quartz-community/utils, on a global shared by
 // every copy of the package, so core's slugs and plugins' slugs (tag pages, canvas, bases,
 // alias-redirects …) agree. The config loader sets it in the main thread and in every worker.
-import { getSlugOptions, stripDiacritics } from "@quartz-community/utils"
+import {
+  getSlugOptions,
+  stripDiacritics,
+  transformLink as _transformLink,
+  type FullSlug,
+  type RelativeURL,
+  type TransformOptions,
+} from "@quartz-community/utils"
 export {
   getSlugOptions,
   setSlugOptions,
@@ -49,6 +55,16 @@ export type { SlugOptions } from "@quartz-community/utils"
 /** `stripDiacritics` when `configuration.slugs.stripDiacritics` is on, else unchanged. */
 export function applySlugOptions(s: string): string {
   return getSlugOptions().stripDiacritics ? stripDiacritics(s) : s
+}
+
+/**
+ * `transformLink` from @quartz-community/utils, except that a target starting with `./` is
+ * resolved against the linking note's folder under every strategy, as `../` already is (and as
+ * Obsidian does): `[[./index]]` in `folder/note` is `folder/index`, not the site's home page.
+ */
+export function transformLink(src: FullSlug, target: string, opts: TransformOptions): RelativeURL {
+  if (target.startsWith("./")) return _transformLink(src, target, { ...opts, strategy: "relative" })
+  return _transformLink(src, target, opts)
 }
 
 export const QUARTZ = "quartz"

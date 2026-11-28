@@ -254,6 +254,10 @@ describe("link strategies", () => {
       assert.strictEqual(path.transformLink(cur, "tag/test", opts), "../../tag/test")
       assert.strictEqual(path.transformLink(cur, "a/b/c#test", opts), "../../a/b/c#test")
       assert.strictEqual(path.transformLink(cur, "a/test.png", opts), "../../a/test.png")
+      assert.strictEqual(path.transformLink(cur, "./d", opts), "./d")
+      assert.strictEqual(path.transformLink(cur, "./index", opts), "./")
+      assert.strictEqual(path.transformLink(cur, "./index#abc", opts), "./#abc")
+      assert.strictEqual(path.transformLink(cur, "../../e/f", opts), "../../e/f")
     })
 
     test("from a/b/index", () => {
@@ -288,6 +292,10 @@ describe("link strategies", () => {
       assert.strictEqual(path.transformLink(cur, "index.png", opts), "../../index.png")
       assert.strictEqual(path.transformLink(cur, "test.png", opts), "../../a/test.png")
       assert.strictEqual(path.transformLink(cur, "index#abc", opts), "../../#abc")
+      assert.strictEqual(path.transformLink(cur, "./d", opts), "./d")
+      assert.strictEqual(path.transformLink(cur, "./index", opts), "./")
+      assert.strictEqual(path.transformLink(cur, "./index.md", opts), "./")
+      assert.strictEqual(path.transformLink(cur, "../../e/f", opts), "../../e/f")
     })
 
     test("from a/b/index", () => {

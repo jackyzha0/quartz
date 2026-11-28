@@ -435,6 +435,23 @@ describe("links built-in", () => {
     assert.deepStrictEqual(file.data.links?.sort(), ["folder/sibling", "t"])
   })
 
+  test("./ targets resolve against the note's folder under every strategy", () => {
+    const allSlugs = ["index", "folder/index", "folder/special", "folder/sibling", "sibling"]
+    for (const strategy of ["shortest", "absolute", "relative"]) {
+      const { els } = run(
+        [a("./index", "index"), a("./sibling")],
+        "folder/special",
+        { markdownLinkResolution: strategy },
+        allSlugs,
+      )
+      const [index, sibling] = els.filter((e) => e.tagName === "a")
+      assert.strictEqual(index.properties.href, "./", strategy)
+      assert.strictEqual(index.properties["data-slug"], "folder/index", strategy)
+      assert.strictEqual(sibling.properties.href, "./sibling", strategy)
+      assert.strictEqual(sibling.properties["data-slug"], "folder/sibling", strategy)
+    }
+  })
+
   test("slugs.stripDiacritics: link targets are stripped like the slugs they point at (#2410)", () => {
     setSlugOptions({ stripDiacritics: true })
     try {
@@ -451,7 +468,7 @@ describe("links built-in", () => {
         ["ceske/page", "ceske/cestina", "jine/prilis", "ceske/obrazek.png"],
       )
       const [cestina, prilis] = els.filter((e) => e.tagName === "a")
-      assert.strictEqual(cestina.properties.href, "../ceske/cestina#český-nadpis")
+      assert.strictEqual(cestina.properties.href, "./cestina#český-nadpis")
       assert.ok(!(cestina.properties.className as string[]).includes("broken"))
       assert.strictEqual(prilis.properties.href, "../jine/prilis")
       assert.strictEqual(
