@@ -1,3 +1,4 @@
+import { isHostDependency, npmPackageName, npmPluginDir } from "./npm-plugins.js"
 import fs from "fs"
 import path from "path"
 import { execSync } from "child_process"
@@ -374,8 +375,9 @@ export const SOURCE_FORMATS_HELP = [
 ]
 
 /**
- * Directory a configured plugin lives in: node_modules for npm packages,
- * .quartz/plugins/<name> for everything else. Returns null when unparseable.
+ * Directory a configured plugin lives in: node_modules for npm packages package.json lists,
+ * .quartz/plugins/@scope/<name> for other npm packages (pinned in quartz.lock.json, see
+ * npm-plugins.js), .quartz/plugins/<name> for everything else. Returns null when unparseable.
  */
 export function resolvePluginDir(source) {
   let parsed
@@ -385,7 +387,8 @@ export function resolvePluginDir(source) {
     return null
   }
   if (parsed.npmPackage) {
-    const pkgName = getSourceUrl(source)
+    const pkgName = npmPackageName(getSourceUrl(source))
+    if (!isHostDependency(pkgName)) return npmPluginDir(pkgName, PLUGINS_DIR)
     return path.join(process.cwd(), "node_modules", ...pkgName.split("/"))
   }
   return path.join(PLUGINS_DIR, parsed.name)
