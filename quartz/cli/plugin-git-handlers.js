@@ -61,6 +61,7 @@ import {
   installNpmPlugin,
   isHostDependency,
   isNpmLockEntry,
+  nextNpmLockEntry,
   latestNpmVersion,
   latestNpmVersionAsync,
   listPluginDirNames,
@@ -614,12 +615,11 @@ async function syncNpmPlugins({ pluginsJson, names, fromConfig, latest, dryRun }
         pluginsDir: PLUGINS_DIR,
       })
       linkPeerPlugins(npmPluginDir(pkg, PLUGINS_DIR))
-      lockfile.plugins[pkg] = {
-        source: entry.source,
-        ...result,
-        installedAt: new Date().toISOString(),
+      const next = nextNpmLockEntry(lockEntry, entry.source, result)
+      if (next !== lockEntry) {
+        lockfile.plugins[pkg] = next
+        changed = true
       }
-      changed = true
       installedAny = true
       console.log(styleText("green", `✓ Installed ${pkg}@${result.version}`))
     } catch (err) {

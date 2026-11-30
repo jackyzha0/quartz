@@ -255,6 +255,23 @@ export function removeNpmPlugin(name, pluginsDir) {
 }
 
 /**
+ * The lock entry for an npm plugin just installed from `source`. Reinstalling the pinned version
+ * (a fresh clone, `npm ci`, a CI runner) keeps `lockEntry` as it is, `installedAt` included, so
+ * restoring plugins leaves quartz.lock.json unchanged, as it does for Git plugins.
+ */
+export function nextNpmLockEntry(lockEntry, source, result) {
+  if (
+    isNpmLockEntry(lockEntry) &&
+    lockEntry.source === source &&
+    lockEntry.version === result.version &&
+    (!lockEntry.integrity || !result.integrity || lockEntry.integrity === result.integrity)
+  ) {
+    return lockEntry
+  }
+  return { source, ...result, installedAt: new Date().toISOString() }
+}
+
+/**
  * Make sure the pinned npm plugin `name` is installed as `lockEntry` pins it (installed at the
  * locked version, else at `fallbackVersion`). Returns the lock entry fields when it installed
  * something, null when the right version was already there.

@@ -11,6 +11,7 @@ import {
   isNpmLockEntry,
   isPinnedNpmPluginInstalled,
   listPluginDirNames,
+  nextNpmLockEntry,
   npmPackageName,
   npmPluginDir,
   readNpmLockEntry,
@@ -239,5 +240,40 @@ describe("ensureNpmPlugin", () => {
       version: "1.0.0",
     })
     assert.strictEqual(ensureNpmPlugin("@me/plugin", { pluginsDir }), null)
+  })
+})
+
+describe("nextNpmLockEntry", () => {
+  const pinned = {
+    source: "@me/plugin",
+    version: "1.4.2",
+    integrity: "sha512-good",
+    resolved: "https://registry.npmjs.org/@me/plugin/-/plugin-1.4.2.tgz",
+    installedAt: "2026-01-01T00:00:00.000Z",
+  }
+  const result = { version: "1.4.2", integrity: "sha512-good", resolved: pinned.resolved }
+
+  test("reinstalling the pinned version keeps the lock entry, installedAt included", () => {
+    assert.strictEqual(nextNpmLockEntry(pinned, "@me/plugin", result), pinned)
+  })
+
+  test("a new version, source or package is a new entry", () => {
+    const updated = nextNpmLockEntry(pinned, "@me/plugin", { ...result, version: "2.0.0" })
+    assert.strictEqual(updated.version, "2.0.0")
+    assert.notStrictEqual(updated.installedAt, pinned.installedAt)
+    assert.notStrictEqual(nextNpmLockEntry(pinned, "@me/plugin@^1", result), pinned)
+    assert.notStrictEqual(
+      nextNpmLockEntry(pinned, "@me/plugin", { ...result, integrity: "sha512-other" }),
+      pinned,
+    )
+    const added = nextNpmLockEntry(undefined, "@me/plugin", result)
+    assert.deepStrictEqual(
+      { ...added, installedAt: undefined },
+      {
+        source: "@me/plugin",
+        ...result,
+        installedAt: undefined,
+      },
+    )
   })
 })

@@ -34,6 +34,11 @@ export function installNpmPlugin(
   },
 ): NpmInstallResult
 export function removeNpmPlugin(name: string, pluginsDir: string): void
+export function nextNpmLockEntry(
+  lockEntry: unknown,
+  source: unknown,
+  result: NpmInstallResult,
+): NpmLockEntry
 export function ensureNpmPlugin(
   name: string,
   options: {
