@@ -18,6 +18,7 @@ import {
   applySlugOptions,
 } from "../../util/path"
 import { ProcessedContent, defaultProcessedContent } from "../vfile"
+import { siteBasePath } from "../../util/basePath"
 import { write } from "../emitters/helpers"
 import { BuildCtx, trieFromAllFiles } from "../../util/ctx"
 import { StaticResources } from "../../util/resources"
@@ -126,13 +127,12 @@ async function emitPage(
   const cfg = ctx.cfg.configuration
   // For the 404 page, use an absolute base path so assets resolve correctly
   // when the hosting provider serves 404.html from any URL depth.
-  // During local dev (--serve), the dev server strips baseDir itself and
-  // serves files from root, so the 404 page must use "/" to avoid requesting
-  // assets under a path prefix that the dev server doesn't serve.
+  // During local dev (--serve), the dev server serves the site below --baseDir ("/" without it),
+  // whatever baseUrl's path is.
   const baseDir =
     slug === "404"
       ? ((ctx.argv.serve
-          ? "/"
+          ? `${siteBasePath(ctx.argv)}/`
           : new URL(`https://${cfg.baseUrl ?? "example.com"}`).pathname) as FullSlug)
       : pathToRoot(slug)
   const externalResources = pageResources(baseDir, resources, ctx)
