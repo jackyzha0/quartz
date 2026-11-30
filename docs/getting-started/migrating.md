@@ -158,7 +158,7 @@ Here's the recommended pattern, based on the project's own GitHub Actions:
 
 ```yaml
 - name: Cache dependencies
-  uses: actions/cache@v5
+  uses: actions/cache@v6
   with:
     path: ~/.npm
     key: ${{ runner.os }}-node-${{ hashFiles('**/package-lock.json') }}
@@ -166,7 +166,7 @@ Here's the recommended pattern, based on the project's own GitHub Actions:
       ${{ runner.os }}-node-
 
 - name: Cache Quartz plugins
-  uses: actions/cache@v5
+  uses: actions/cache@v6
   with:
     path: .quartz/plugins
     key: ${{ runner.os }}-plugins-${{ hashFiles('quartz.lock.json') }}
@@ -190,7 +190,7 @@ For non-GitHub CI providers (Cloudflare, Vercel, Netlify), the build command sho
 npx quartz plugin install && npx quartz build
 ```
 
-See [[hosting]] for provider-specific setup details.
+See [[hosting]] for provider-specific setup details. If your repository only needs your notes and settings, the [[github-action|Quartz GitHub Action]] can build it instead, without a copy of Quartz.
 
 ## Setting Your Default Branch to v5
 

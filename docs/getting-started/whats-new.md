@@ -7,16 +7,26 @@ aliases:
 
 Quartz 5 is a ground-up rearchitecture of Quartz focused on extensibility, performance, and Obsidian compatibility. If you're coming from v4, see [[migrating|Migrating to Quartz 5]] for the upgrade path.
 
+## New in 5.4
+
+Upgrading from 5.3? See [[getting-started/upgrading#Upgrading from 5.3 to 5.4|Upgrading from 5.3 to 5.4]].
+
+- **[[github-action|GitHub Action]]** — `quartz-community/action` builds and deploys a site from a repository that holds only your notes: no copy of Quartz, and an optional `quartz.config.yaml` and `quartz.lock.json`. The configuration can also be set in the workflow.
+- **Stable `extends`** — `extends: default` and local paths are stable: keep only your changes to the default configuration, and Quartz's updated defaults reach your site. See [[configuration#Extending the default configuration]].
+- **npm plugins in the lockfile** — npm plugins you add are pinned in `quartz.lock.json` (version and integrity) like Git plugins, instead of being written into Quartz's `package.json`, so upgrades don't conflict with them. See [[cli/plugin]].
+- **Config and lockfile together** — `quartz.lock.json` is read and written next to the config, and every `npx quartz plugin` command takes `--config` / `-C`, so a site's repository can hold its content, config and lockfile while Quartz is checked out elsewhere. See [[cli/build#Custom config file]].
+- **5.4.1** — links resolve as in Obsidian in more cases (`./` links, several notes with the same name), and popovers are placed correctly with Obsidian themes. See [[getting-started/upgrading#Upgrading from 5.4.0 to 5.4.1|Upgrading from 5.4.0 to 5.4.1]].
+
 ## New in 5.3
 
-Upgrading from 5.2? See [[upgrading#Upgrading from 5.2 to 5.3|Upgrading from 5.2 to 5.3]] for the changes you may notice.
+Upgrading from 5.2? See [[getting-started/upgrading#Upgrading from 5.2 to 5.3|Upgrading from 5.2 to 5.3]] for the changes you may notice.
 
 - **Accessibility** — the templates' colours meet WCAG AA contrast, and so does text in the table of contents, footer, folder and tag listings, search button and Bases group headings. The centre column is a `<main>` and the sidebars are `<aside>` elements, page listings no longer skip heading levels, and ARIA attributes and ids are valid in the table of contents, explorer, backlinks, heading anchors and Bases views.
 - **Faster pages** — component styles are one stylesheet (about 20 fewer render-blocking requests per page), the [[graph view]] loads d3 and PixiJS only when it is shown and opens five times faster on large sites, and KaTeX's stylesheet no longer blocks pages without math.
 - **Back and Forward** — with [[SPA Routing]], Back and Forward return to where you were on each page, and moving between headings of the same page only scrolls.
 - **Markup as in Obsidian** — [[ObsidianFlavoredMarkdown]] wraps each top-level block in Obsidian's `div.el-*` wrappers, renders [[Mermaid diagrams]] with Pele by default, and can fold headings and lists (`foldHeadings`, `foldLists`; on in the `obsidian` template). Transclusions use Obsidian's embed markup, a missing attachment reads "could not be found", and notes embedded with a Markdown link (`![](note.md#Section)`) are transcluded. Obsidian themes ([[ThemesCore]] 3.2) style all of these.
 - **Unresolved links** — links to pages that don't exist, or that a filter removed (drafts, [[ExplicitPublish]]), get the `broken` class, as Obsidian marks unresolved links (`links.disableBrokenWikilinks` is on by default). See [[CrawlLinks]].
-- **Extending a configuration** (experimental) — `extends: default` in `quartz.config.yaml` keeps only your changes to the default configuration; it also takes a path or an `https://` URL. Several presets can be listed and stack. Plugin entries can declare `before:` / `after:` other plugins. See [[configuration#Extending the default configuration]].
+- **Extending a configuration** (experimental; stable since 5.4) — `extends: default` in `quartz.config.yaml` keeps only your changes to the default configuration; it also takes a path or an `https://` URL. Several presets can be listed and stack. Plugin entries can declare `before:` / `after:` other plugins. See [[configuration#Extending the default configuration]].
 - **Slugs without accents** — `configuration.slugs.stripDiacritics` publishes `české/čeština.md` at `/ceske/cestina` and `Łódź.md` at `/lodz`, so URLs in Latin-script languages need no percent-encoding; other scripts are left as written. See [[configuration#General Configuration]].
 - **Layout conditions** — `is-index` (home page), `is-folder-index`, and `not-<condition>` for any condition (`not-has-tags`). See [[layout#Conditional Rendering]].
 - **Explorer** 1.2 — sort from YAML with rules applied in sequence (`sort: [folder, { by: date, direction: desc }]`), several explorers on a page (`rootFolder`), and `order` in YAML. See [[plugins/Explorer|Explorer]].
@@ -27,7 +37,7 @@ Upgrading from 5.2? See [[upgrading#Upgrading from 5.2 to 5.3|Upgrading from 5.2
 
 ## New in 5.2
 
-Upgrading from 5.1? See [[upgrading#Upgrading from 5.1 to 5.2|Upgrading from 5.1 to 5.2]].
+Upgrading from 5.1? See [[getting-started/upgrading#Upgrading from 5.1 to 5.2|Upgrading from 5.1 to 5.2]].
 
 - **Obsidian themes** — [[ThemesCore]] 3.1 converts any Obsidian community theme at build time: name it as Obsidian lists it (`Minimal`, `AnuPpuccin`), or give a GitHub repository, a URL or a local `theme.css`. Style Settings exports and CSS snippets apply as in Obsidian.
 - **Fonts built in** — font loading is part of Quartz as `configuration.fonts` (formerly the Fonts plugin), including the interface font and per-heading fonts. See [[configuration#Fonts]].
@@ -39,7 +49,7 @@ Upgrading from 5.1? See [[upgrading#Upgrading from 5.1 to 5.2|Upgrading from 5.1
 
 ## New in 5.1
 
-Upgrading from 5.0? See [[upgrading#Upgrading from 5.0 to 5.1|Upgrading from 5.0 to 5.1]] for the steps and the changes you may notice.
+Upgrading from 5.0? See [[getting-started/upgrading#Upgrading from 5.0 to 5.1|Upgrading from 5.0 to 5.1]] for the steps and the changes you may notice.
 
 - **[[prefetching|Prefetching]]** — pages are fetched before their links are followed, so they open at once (`configuration.prefetch`, default `viewport`). Works with and without SPA routing.
 - **[[built-in processing|Built-in processing]]** — frontmatter, link resolution, drafts and the content index are built into Quartz (`configuration.frontmatter`, `links`, `drafts`, `contentIndex`) instead of plugins that broke the site when disabled.

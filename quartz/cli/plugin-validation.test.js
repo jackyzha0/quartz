@@ -293,6 +293,32 @@ describe("shipped configs", () => {
     assert.deepStrictEqual([...schemaPositions].sort(), [...LAYOUT_POSITIONS].sort())
   })
 
+  test("schema has every built-in and font of the configuration", () => {
+    const configuration = schema.properties.configuration.properties
+    for (const key of ["frontmatter", "links", "drafts", "contentIndex", "fonts", "slugs"]) {
+      assert.ok(configuration[key], key)
+    }
+    const typography = configuration.theme.properties.typography.properties
+    assert.deepStrictEqual(Object.keys(typography).sort(), ["body", "code", "header", "title"])
+    assert.strictEqual(typography.header.$ref, "#/$defs/font")
+    const fontObject = schema.$defs.font.oneOf.find((s) => s.type === "object")
+    assert.deepStrictEqual(Object.keys(fontObject.properties).sort(), [
+      "includeItalic",
+      "name",
+      "weights",
+    ])
+  })
+
+  test("schema requires a full theme only without extends", () => {
+    // with `extends`, `theme: { colors: { lightMode: { secondary: … } } }` is a whole config
+    const theme = schema.properties.configuration.properties.theme
+    assert.strictEqual(theme.required, undefined)
+    assert.strictEqual(theme.properties.colors.required, undefined)
+    const full = schema.else.properties.configuration.properties.theme
+    assert.deepStrictEqual(full.required, ["fontOrigin", "cdnCaching", "typography", "colors"])
+    assert.deepStrictEqual(full.properties.colors.required, ["lightMode", "darkMode"])
+  })
+
   for (const file of files) {
     test(`${path.basename(file)} has no plugin entry problems`, () => {
       const data = YAML.parse(fs.readFileSync(file, "utf-8"))
