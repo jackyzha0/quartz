@@ -471,6 +471,71 @@ describe("links built-in", () => {
     assert.strictEqual(slugOf("index", "current"), "projects/beta/current")
   })
 
+  describe("aliases", () => {
+    // getting-started/upgrading.md has `aliases: [upgrading]`; guide.md has `aliases: [How To]`
+    const aliasCtx = (extra: Record<string, unknown> = {}) =>
+      ({
+        allSlugs: [
+          "index",
+          "getting-started/upgrading",
+          "guide",
+          "notes/how-to",
+          "upgrading",
+          "how-to",
+        ],
+        aliases: { upgrading: "getting-started/upgrading", "how-to": "guide" },
+        ...extra,
+      }) as unknown as BuildCtx
+    const resolve = (links: Element[], slug = "getting-started/whats-new", ctx = aliasCtx()) => {
+      const tree: Root = { type: "root", children: links }
+      const file = new VFile("")
+      file.data = { slug: slug as FullSlug }
+      const [factory] = Links({ markdownLinkResolution: "shortest" }).htmlPlugins!(ctx) as [
+        () => (t: Root, f: VFile) => void,
+      ]
+      factory()(tree, file)
+      return { links: tree.children as Element[], file }
+    }
+
+    test("a link with an alias's name goes to the page, keeping its anchor", () => {
+      const { links, file } = resolve(
+        [a("upgrading#upgrading-from-52-to-53", "Upgrading")],
+        "index",
+      )
+      // not ./upgrading#…: the alias's redirect page would drop the anchor
+      assert.strictEqual(
+        links[0]!.properties.href,
+        "./getting-started/upgrading#upgrading-from-52-to-53",
+      )
+      assert.strictEqual(links[0]!.properties["data-slug"], "getting-started/upgrading")
+      // backlinks and the graph see a link to the page
+      assert.deepStrictEqual(file.data.links, ["getting-started/upgrading"])
+    })
+
+    test("a page beats an alias with its name, as in Obsidian", () => {
+      // `How To` is an alias of guide.md, but notes/how-to.md is a note with that name
+      const { links } = resolve([a("how-to")], "index")
+      assert.strictEqual(links[0]!.properties["data-slug"], "notes/how-to")
+    })
+
+    test("a name only an alias has goes to its page", () => {
+      const ctx = aliasCtx({
+        allSlugs: ["index", "guide", "how-to"],
+        aliases: { "how-to": "guide" },
+      })
+      const { links } = resolve([a("how-to#step-2", "How To")], "notes/page", ctx)
+      assert.strictEqual(links[0]!.properties.href, "../guide#step-2")
+      assert.ok(!(links[0]!.properties.className as string[]).includes("broken"))
+    })
+
+    test("an alias named like an Object property is still an alias", () => {
+      const ctx = aliasCtx({ allSlugs: ["index", "guide"], aliases: {} })
+      const { links } = resolve([a("constructor")], "index", ctx)
+      assert.strictEqual(links[0]!.properties["data-slug"], "constructor")
+      assert.ok((links[0]!.properties.className as string[]).includes("broken"))
+    })
+  })
+
   test("slugs.stripDiacritics: link targets are stripped like the slugs they point at (#2410)", () => {
     setSlugOptions({ stripDiacritics: true })
     try {

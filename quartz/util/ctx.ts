@@ -40,6 +40,11 @@ export interface BuildCtx {
    * (Obsidian Publish semantics, see util/permalinks.ts). Plain data, so it reaches worker threads.
    */
   permalinks?: Record<string, FullSlug>
+  /**
+   * Frontmatter aliases: alias slug → the slug of the page that has it (util/aliases.ts).
+   * Plain data, so it reaches worker threads.
+   */
+  aliases?: Record<string, FullSlug>
   trie?: FileTrieNode<BuildTimeTrieData>
   incremental: boolean
   /**
@@ -95,7 +100,9 @@ export type WorkerSerializableBuildCtx = Omit<BuildCtx, "cfg" | "trie">
 
 /** The plain-data fields of {@link BuildCtx} that worker threads need, each one required. */
 type WorkerCtxFields = {
-  [K in "buildId" | "argv" | "allSlugs" | "allFiles" | "permalinks" | "incremental"]-?: BuildCtx[K]
+  [
+    K in "buildId" | "argv" | "allSlugs" | "allFiles" | "permalinks" | "aliases" | "incremental"
+  ]-?: BuildCtx[K]
 }
 
 /**
@@ -111,6 +118,7 @@ export function workerCtx(ctx: BuildCtx): WorkerSerializableBuildCtx {
     allSlugs: ctx.allSlugs,
     allFiles: ctx.allFiles,
     permalinks: ctx.permalinks ?? {},
+    aliases: ctx.aliases ?? {},
     incremental: ctx.incremental,
   }
   return { ...fields, virtualPages: [] }

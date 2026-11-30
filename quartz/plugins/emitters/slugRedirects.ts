@@ -73,6 +73,7 @@ function redirectHtml(to: string, url: string): string {
 <link rel="canonical" href="${url}">
 <meta name="robots" content="noindex">
 <meta charset="utf-8">
+<script>location.replace(${JSON.stringify(url).replace(/</g, "\\u003c")} + location.hash)</script>
 <meta http-equiv="refresh" content="0; url=${url}">
 </head>
 </html>

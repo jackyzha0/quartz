@@ -90,6 +90,7 @@ describe("SlugRedirects emitter", () => {
 <link rel="canonical" href="${url}">
 <meta name="robots" content="noindex">
 <meta charset="utf-8">
+<script>location.replace(${JSON.stringify(url)} + location.hash)</script>
 <meta http-equiv="refresh" content="0; url=${url}">
 </head>
 </html>

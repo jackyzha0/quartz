@@ -58,6 +58,12 @@ function getAliasSlugs(aliases: string[]): FullSlug[] {
   })
 }
 
+/** Slugs of the `aliases` (or `alias`) in raw frontmatter, as {@link normalizeFrontmatter} reads them. */
+export function aliasSlugsOf(data: Record<string, unknown>): FullSlug[] {
+  const aliases = coerceToArray(coalesceAliases(data, ["aliases", "alias"]))
+  return aliases ? getAliasSlugs(aliases) : []
+}
+
 /** `[[Some Note#Heading]]` target → `some-note#heading` (same slugging as wikilinks). */
 export function slugifyWikilinkTarget(target: string): string {
   const [rawPath, anchor] = splitAnchor(target)
