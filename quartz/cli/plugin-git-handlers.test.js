@@ -229,7 +229,15 @@ describe("plugin commands with an extending config", () => {
   const site = () => {
     const dir = path.join(root, "site")
     fs.mkdirSync(dir, { recursive: true })
-    fs.writeFileSync(path.join(dir, "package.json"), `{ "name": "site", "version": "5.3.0" }`)
+    // the default plugins are Quartz's dependencies, as in Quartz's own package.json
+    fs.writeFileSync(
+      path.join(dir, "package.json"),
+      JSON.stringify({
+        name: "site",
+        version: "5.3.0",
+        dependencies: { "@quartz-community/graph": "^1", "@quartz-community/comments": "^1" },
+      }),
+    )
     fs.writeFileSync(
       path.join(dir, "quartz.config.default.yaml"),
       [

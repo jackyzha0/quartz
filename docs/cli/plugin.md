@@ -6,7 +6,7 @@ The `plugin` command is the heart of the Quartz v5 plugin management system. it 
 
 Quartz plugins come from two kinds of sources:
 
-- **npm packages** (`@quartz-community/explorer`) — the default plugins. They are installed into `node_modules/` by `npm install` / `npm ci` and versioned by `package.json` and `package-lock.json`.
+- **npm packages** (`@quartz-community/explorer`). Those in Quartz's `package.json` — the default plugins, and any you install with `npm install` yourself — are installed into `node_modules/` by `npm install` / `npm ci` and versioned by `package.json` and `package-lock.json`. Other npm plugins are pinned in `quartz.lock.json` (version and integrity) and installed into `.quartz/plugins/@scope/name`, like Git plugins: `plugin add` doesn't change Quartz's `package.json`, so `npx quartz upgrade` doesn't conflict with your plugins, and `npm install` / `npm ci` can't remove them. When a plugin is in both, `package.json` wins.
 - **Git repositories and local directories** (`github:owner/repo`, `./my-plugin`) — cloned or symlinked into `.quartz/plugins/`. Their exact commits are pinned in `quartz.lock.json`.
 
 Wherever a command takes a plugin name you can use the full name (`@quartz-community/explorer`), the source as written in `quartz.config.yaml`, or the short name (`explorer`). Misspelled names get a "did you mean" suggestion.
@@ -17,7 +17,7 @@ Every subcommand exits with a non-zero status when something fails (a clone, a b
 
 ### list
 
-List all configured plugins: Git/local plugins with their pinned commit, npm plugins with their installed version, and any plugins that are in `quartz.config.yaml` but not installed yet.
+List all configured plugins: plugins pinned in `quartz.lock.json` (Git/local plugins with their commit, npm plugins with their version), npm plugins from `package.json` with their installed version, and any plugins that are in `quartz.config.yaml` but not installed yet.
 
 ```shell
 npx quartz plugin list
@@ -25,7 +25,7 @@ npx quartz plugin list
 
 ### add
 
-Add a new plugin from npm or a Git repository. The plugin is installed (Git plugins are pinned in `quartz.lock.json`, npm packages recorded in `package.json`), and added to `quartz.config.yaml` with its default options — enabled unless the plugin is disabled by default.
+Add a new plugin from npm or a Git repository. The plugin is installed and pinned in `quartz.lock.json` (Git plugins by commit, npm packages by version; an npm package already in `package.json` stays versioned there), and added to `quartz.config.yaml` with its default options — enabled unless the plugin is disabled by default.
 
 ```shell
 npx quartz plugin add @quartz-community/graph   # an npm package, as the default config uses
@@ -67,7 +67,7 @@ npx quartz plugin remove plugin-name
 npx quartz plugin remove explorer        # short name of @quartz-community/explorer
 ```
 
-For npm plugins the package stays in `node_modules/` (most of them ship with Quartz). If another configured plugin declares a dependency on the one you removed, a warning tells you so.
+A pinned npm plugin is removed from `.quartz/plugins/` and `quartz.lock.json`; an npm plugin from `package.json` stays in `node_modules/` (most of them ship with Quartz). If another configured plugin declares a dependency on the one you removed, a warning tells you so.
 
 ### install
 
@@ -77,7 +77,9 @@ Install plugins for your Quartz project. By default, this installs all plugins l
 npx quartz plugin install
 ```
 
-If there is no `quartz.lock.json` yet, `install` falls back to installing the Git/local plugins from `quartz.config.yaml` and writes the lockfile — commit it to pin those versions. If only npm plugins are configured there is nothing to do and the command says so. When `quartz.config.yaml` lists Git plugins that are missing from the lockfile, `install` prints them with a hint to run `install --from-config`.
+If there is no `quartz.lock.json` yet, `install` falls back to installing the plugins from `quartz.config.yaml` and writes the lockfile — commit it to pin those versions. If only npm plugins from `package.json` are configured there is nothing to do and the command says so. When `quartz.config.yaml` lists plugins that are missing from the lockfile, `install` prints them with a hint to run `install --from-config`.
+
+`npx quartz build` also installs a pinned npm plugin that is missing from `.quartz/plugins/`, at the version the lockfile pins.
 
 > [!note]
 > `npx quartz build` also installs any configured Git plugin that is missing from `.quartz/plugins/`, and checks out the commit pinned in `quartz.lock.json` when there is one. Running `plugin install` first is still recommended in CI, because it fails loudly when a plugin cannot be installed.
@@ -85,7 +87,7 @@ If there is no `quartz.lock.json` yet, `install` falls back to installing the Gi
 #### Flags
 
 - `--from-config`: Synchronize plugins with `quartz.config.yaml` instead of the lockfile. This will install missing plugins and prune orphaned ones.
-- `--latest`: Fetch the latest version of plugins from their remote sources instead of using the version in the lockfile.
+- `--latest`: Fetch the latest version of plugins from their remote sources instead of using the version in the lockfile (for a pinned npm plugin, the version npm's `latest` tag points at).
 - `--clean`: Only restore plugins whose directory is missing; existing directories are left untouched.
 - `--dry-run`: Preview the changes without actually installing or removing any files.
 - `--concurrency`, `-c`: Maximum number of plugins to clone, fetch, and build in parallel. Defaults to the number of CPU cores. Lower this (e.g. `-c 1` or `-c 2`) on memory- or CPU-constrained machines where the default parallelism causes failures, OOMs, or hangs. See [[#Installing on low-end hardware]] below.
@@ -348,4 +350,4 @@ Running the plugin command without any subcommand shows a status dashboard of al
 npx quartz plugin
 ```
 
-This displays each plugin with its source, commit (or npm version), enabled/disabled status, and checks Git plugins for available updates in parallel. npm plugins are updated together with Quartz (`npx quartz upgrade`). A misspelled subcommand (e.g. `npx quartz plugin lst`) is reported as an error with a suggestion instead of falling back to this dashboard. For the full interactive management interface, use [[tui|npx quartz tui]] instead.
+This displays each plugin with its source, commit (or npm version), enabled/disabled status, and checks pinned plugins for available updates in parallel (Git plugins against their repository, npm plugins against npm). npm plugins in `package.json` are updated together with Quartz (`npx quartz upgrade`). A misspelled subcommand (e.g. `npx quartz plugin lst`) is reported as an error with a suggestion instead of falling back to this dashboard. For the full interactive management interface, use [[tui|npx quartz tui]] instead.
