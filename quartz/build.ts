@@ -31,7 +31,13 @@ import { LinksInstance, removedPages } from "./plugins/builtins/links"
 import { collectPermalinks } from "./util/permalinks"
 import { collectAliases } from "./util/aliases"
 import { aliasSlugsOf, readFrontmatterData } from "./plugins/builtins/frontmatter"
-import { ChangeRecord, clearChangeRecord } from "./util/incremental"
+import {
+  ChangeRecord,
+  addressesKey,
+  clearChangeRecord,
+  filesAfterChanges,
+  markAllMarkdownChanged,
+} from "./util/incremental"
 import { diffContentFiles, pollingEnabled } from "./util/contentWatcher"
 
 /**
@@ -389,6 +395,15 @@ async function rebuild(changes: ChangeEvent[], clientRefresh: () => void, buildD
       changesSinceLastBuild[change.path] = change.type
     }
 
+    // Read permalinks and aliases before parsing, so the changed files get their new addresses
+    // (#2740). When an address moved, every page is parsed again: links resolve when parsed.
+    const addressesBefore = addressesKey(ctx.permalinks, ctx.aliases)
+    ctx.allFiles = filesAfterChanges(contentMap.keys(), changesSinceLastBuild)
+    updateSlugs(ctx, ctx.allFiles)
+    if (addressesKey(ctx.permalinks, ctx.aliases) !== addressesBefore) {
+      markAllMarkdownChanged(ctx.allFiles, changesSinceLastBuild)
+    }
+
     const staticResources = getStaticResourcesFromPlugins(ctx)
     const pathsToParse: FilePath[] = []
     for (const [fp, type] of Object.entries(changesSinceLastBuild)) {
@@ -398,12 +413,17 @@ async function rebuild(changes: ChangeEvent[], clientRefresh: () => void, buildD
     }
 
     const parsed = await parseMarkdown(ctx, pathsToParse)
+    // addresses pages had before this rebuild, whose output may be stale now
+    const previousSlugs = new Set<FullSlug>()
     for (const content of parsed) {
       const relPath = content[1].data.relativePath
       if (!relPath) {
         console.warn(`Skipping file with no relativePath: ${content[1].path}`)
         continue
       }
+      const previous = contentMap.get(relPath)
+      const previousSlug = previous?.type === "markdown" ? previous.content[1].data.slug : undefined
+      if (previousSlug && previousSlug !== content[1].data.slug) previousSlugs.add(previousSlug)
       contentMap.set(relPath, {
         type: "markdown",
         content,
@@ -449,6 +469,13 @@ async function rebuild(changes: ChangeEvent[], clientRefresh: () => void, buildD
     // update allFiles and then allSlugs with the consistent view of content map
     ctx.allFiles = Array.from(contentMap.keys())
     updateSlugs(ctx, ctx.allFiles)
+    // a page that moved (a new permalink): remove its old output, unless something is published
+    // there now (a page, or the redirect from a permalinked note's file path or an alias)
+    for (const slug of previousSlugs) {
+      if (!ctx.allSlugs.includes(slug)) {
+        await rm(joinSegments(argv.output, `${slug}.html`), { force: true })
+      }
+    }
 
     const markdownContent = Array.from(contentMap.values())
       .filter((file) => file.type === "markdown")
