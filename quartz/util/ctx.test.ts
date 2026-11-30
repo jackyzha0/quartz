@@ -11,6 +11,7 @@ describe("workerCtx", () => {
     allSlugs: ["index", "elsewhere/moved"] as FullSlug[],
     allFiles: ["index.md", "Moved.md"] as FilePath[],
     permalinks: { "Moved.md": "elsewhere/moved" as FullSlug },
+    aliases: { "old-name": "index" as FullSlug },
     incremental: false,
     virtualPages: [],
     trie: {},
@@ -18,6 +19,10 @@ describe("workerCtx", () => {
 
   test("carries permalinks to worker threads (#2644)", () => {
     assert.deepStrictEqual(workerCtx(ctx).permalinks, { "Moved.md": "elsewhere/moved" })
+  })
+
+  test("carries aliases to worker threads", () => {
+    assert.deepStrictEqual(workerCtx(ctx).aliases, { "old-name": "index" })
   })
 
   test("holds plain data only, and survives structured cloning", () => {

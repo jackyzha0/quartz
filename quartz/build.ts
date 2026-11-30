@@ -10,7 +10,7 @@ import { parseMarkdown } from "./processors/parse"
 import { filterContent } from "./processors/filter"
 import { emitContent } from "./processors/emit"
 import cfg from "../quartz"
-import { FilePath, joinSegments, slugifyFilePath } from "./util/path"
+import { FilePath, FullSlug, joinSegments, slugifyFilePath } from "./util/path"
 import { detectSlugCollisions, formatCollisionWarning } from "./util/slugCollisions"
 import chokidar from "chokidar"
 import { ProcessedContent } from "./plugins/vfile"
@@ -29,42 +29,62 @@ import { prepareContentIndex } from "./plugins/builtins/contentIndex"
 import { filteredBy, printDiagnosticsSummary, warn } from "./util/diagnostics"
 import { LinksInstance, removedPages } from "./plugins/builtins/links"
 import { collectPermalinks } from "./util/permalinks"
-import { readFrontmatterData } from "./plugins/builtins/frontmatter"
+import { collectAliases } from "./util/aliases"
+import { aliasSlugsOf, readFrontmatterData } from "./plugins/builtins/frontmatter"
 import { ChangeRecord, clearChangeRecord } from "./util/incremental"
 import { diffContentFiles, pollingEnabled } from "./util/contentWatcher"
 
 /**
  * Every page's address: permalinks (frontmatter `permalink`, read up front so links can resolve
  * to them) and the slugified paths of all files. A permalinked note's file path stays in
- * `allSlugs`: it becomes a redirect to the permalink.
+ * `allSlugs`: it becomes a redirect to the permalink. Frontmatter `aliases` are read up front
+ * too (`ctx.aliases`), so links that only an alias matches go to the page (util/aliases.ts).
  */
 function updateSlugs(ctx: BuildCtx, allFiles: string[]): void {
   const frontmatter = ctx.cfg.configuration.frontmatter
   const enabled =
     frontmatter !== false && (typeof frontmatter !== "object" || frontmatter.enabled !== false)
   const options = typeof frontmatter === "object" ? frontmatter : {}
+  const markdown = allFiles.filter((fp) => fp.endsWith(".md"))
+  // frontmatter of the files that may set a permalink or aliases, read once
+  const data = new Map<string, Record<string, unknown>>()
+  if (enabled) {
+    for (const fp of markdown) {
+      let source: Buffer
+      try {
+        source = fs.readFileSync(path.join(ctx.argv.directory, fp))
+      } catch {
+        continue // an unreadable file is reported when the file is parsed
+      }
+      if (!source.includes("permalink") && !source.includes("alias")) continue
+      try {
+        data.set(fp, readFrontmatterData(source, options))
+      } catch {
+        // reported when the file is parsed
+      }
+    }
+  }
   ctx.permalinks = enabled
     ? collectPermalinks({
-        files: allFiles.filter((fp) => fp.endsWith(".md")),
-        permalinkOf: (fp) => {
-          let source: Buffer
-          try {
-            source = fs.readFileSync(path.join(ctx.argv.directory, fp))
-          } catch {
-            return undefined // an unreadable file is reported when the file is parsed
-          }
-          if (!source.includes("permalink")) return undefined
-          try {
-            return readFrontmatterData(source, options).permalink
-          } catch {
-            return undefined // reported when the file is parsed
-          }
-        },
+        files: markdown,
+        permalinkOf: (fp) => data.get(fp)?.permalink,
         warn: (message) => warn({ area: "permalinks", message }),
       })
     : {}
+  ctx.aliases = enabled
+    ? collectAliases({
+        files: allFiles,
+        aliasesOf: (fp) => {
+          const fm = data.get(fp)
+          return fm ? aliasSlugsOf(fm) : []
+        },
+        permalinks: ctx.permalinks,
+      })
+    : {}
   const pathSlugs = allFiles.map((fp) => slugifyFilePath(fp as FilePath))
-  ctx.allSlugs = [...new Set([...pathSlugs, ...Object.values(ctx.permalinks)])]
+  ctx.allSlugs = [
+    ...new Set([...pathSlugs, ...Object.values(ctx.permalinks), ...Object.keys(ctx.aliases)]),
+  ] as FullSlug[]
 }
 
 /**

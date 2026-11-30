@@ -112,6 +112,29 @@ export function linkTargetMissing(allSlugs: readonly string[], full: string): bo
   return VAULT_FILE_TYPES.has(ext)
 }
 
+/**
+ * `allSlugs` without alias addresses (see util/aliases.ts), for resolving links against pages.
+ * Cached: `allSlugs` only grows while files are parsed, and `aliases` is replaced on a rebuild.
+ */
+let pageSlugsCache: {
+  from: readonly string[]
+  length: number
+  aliases: object
+  slugs: FullSlug[]
+} = { from: [], length: -1, aliases: {}, slugs: [] }
+/** The page an alias slug belongs to (own keys only: `constructor` is a fine slug). */
+const aliasTarget = (aliases: Record<string, FullSlug>, slug: string): FullSlug | undefined =>
+  Object.hasOwn(aliases, slug) ? aliases[slug] : undefined
+
+export function pageSlugs(allSlugs: FullSlug[], aliases: Record<string, FullSlug>): FullSlug[] {
+  if (Object.keys(aliases).length === 0) return allSlugs
+  const c = pageSlugsCache
+  if (c.from === allSlugs && c.length === allSlugs.length && c.aliases === aliases) return c.slugs
+  const slugs = allSlugs.filter((slug) => !Object.hasOwn(aliases, slug))
+  pageSlugsCache = { from: allSlugs, length: allSlugs.length, aliases, slugs }
+  return slugs
+}
+
 /** The `broken` mark added after filtering, so a later rebuild can take it off again. */
 const FILTERED_ATTR = "data-filtered"
 /** The `broken` mark for links to folder and tag pages that no page type generated. */
@@ -258,13 +281,29 @@ export const Links: QuartzTransformerPlugin<LinksConfig> = (userOpts) => {
               ? slugifyFilePath(file.data.relativePath)
               : fileSlug
             const rebase = targets.size > 0 || pathSlug !== fileSlug
+            // Aliases: links resolve against the site's pages first (in Obsidian aliases aren't
+            // link targets, so `[[upgrading]]` is the note `getting-started/upgrading`, not the
+            // alias `upgrading` of some note). A link only an alias matches goes straight to the
+            // page with the alias, keeping its anchor, which the alias's redirect page drops.
+            const aliases = ctx.aliases ?? {}
+            const pageOptions: TransformOptions = {
+              ...transformOptions,
+              allSlugs: pageSlugs(ctx.allSlugs, aliases),
+            }
             const resolveLink = (raw: string): RelativeURL => {
-              const rel = transformLink(pathSlug, raw, transformOptions)
-              if (!rebase) return rel
+              let rel = transformLink(pathSlug, raw, pageOptions)
+              let target = canonicalSlug(rel, simplifySlug(pathSlug))
+              let page = aliasTarget(aliases, target)
+              if (page === undefined && linkTargetMissing(pageOptions.allSlugs, target)) {
+                // a name only an alias has, resolved like a page's (e.g. a path alias `a/b`)
+                rel = transformLink(pathSlug, raw, transformOptions)
+                target = canonicalSlug(rel, simplifySlug(pathSlug))
+                page = aliasTarget(aliases, target)
+              }
+              if (page === undefined && !rebase) return rel
               const hash = rel.indexOf("#")
               const anchor = hash === -1 ? "" : rel.slice(hash)
-              const target = canonicalSlug(rel, simplifySlug(pathSlug))
-              return (resolveRelative(fileSlug, targets.get(target) ?? target) +
+              return (resolveRelative(fileSlug, page ?? targets.get(target) ?? target) +
                 anchor) as RelativeURL
             }
 
