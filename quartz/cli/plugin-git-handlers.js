@@ -17,7 +17,7 @@ import {
   parseGitSource,
   getGitCommit,
   PLUGINS_DIR,
-  LOCKFILE_PATH,
+  getLockfilePath,
   isLocalSource,
   getSourceUrl,
   formatSource,
@@ -2944,7 +2944,7 @@ export async function handlePluginDoctor({ verbose = false, fix = false } = {}) 
   const plugins = effective.plugins.filter((entry) => !absorbed.has(entry))
 
   const lockfile = readLockfile()
-  if (fs.existsSync(LOCKFILE_PATH) && !lockfile) {
+  if (fs.existsSync(getLockfilePath()) && !lockfile) {
     report(
       "error",
       "quartz.lock.json",

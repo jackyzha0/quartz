@@ -10,6 +10,7 @@ import {
 } from "../../cli/subprocess.js"
 import { writePluginIndex } from "../../cli/plugin-index.js"
 import { listPluginDirNames } from "../../cli/npm-plugins.js"
+import { currentLockfilePath } from "../../cli/lockfile-path.js"
 import git from "isomorphic-git"
 import http from "isomorphic-git/http/node"
 import { styleText } from "util"
@@ -47,7 +48,6 @@ export interface GitPluginSpec {
 export type PluginInstallSource = string | GitPluginSpec
 
 const PLUGINS_CACHE_DIR = path.join(process.cwd(), ".quartz", "plugins")
-const LOCKFILE_PATH = path.join(process.cwd(), "quartz.lock.json")
 const GIT_TIMEOUT_MS = 300_000
 
 /**
@@ -56,7 +56,7 @@ const GIT_TIMEOUT_MS = 300_000
  */
 export function readLockedCommit(
   spec: Pick<GitPluginSpec, "name" | "repo" | "subdir">,
-  lockfilePath: string = LOCKFILE_PATH,
+  lockfilePath: string = currentLockfilePath(),
 ): string | undefined {
   try {
     const lock = JSON.parse(fs.readFileSync(lockfilePath, "utf-8"))

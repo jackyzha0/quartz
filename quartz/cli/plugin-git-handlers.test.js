@@ -366,3 +366,58 @@ describe("plugin install --latest with a plugin that can't be updated", () => {
     assert.strictEqual(status, 1)
   })
 })
+
+describe("plugin commands with --config elsewhere", () => {
+  const cli = path.resolve(import.meta.dirname, "..", "bootstrap-cli.mjs")
+  const run = (cwd, args) =>
+    spawnSync(process.execPath, [cli, ...args], {
+      cwd,
+      encoding: "utf-8",
+      timeout: 60_000,
+      env: { ...process.env, QUARTZ_CONFIG_PATH: "" },
+    })
+
+  test("-C reads and writes that config and the quartz.lock.json next to it", () => {
+    const quartz = path.join(root, "quartz")
+    fs.mkdirSync(quartz, { recursive: true })
+    fs.writeFileSync(path.join(quartz, "package.json"), `{ "name": "q", "version": "5.3.0" }`)
+    fs.writeFileSync(path.join(quartz, "quartz.config.default.yaml"), "plugins: []\n")
+    // a site repository outside Quartz: content, config and lockfile only
+    const site = path.join(root, "site")
+    fs.mkdirSync(site, { recursive: true })
+    fs.writeFileSync(path.join(site, "quartz.config.yaml"), "extends: default\n")
+    const plugin = path.join(root, "my-plugin")
+    fs.mkdirSync(plugin, { recursive: true })
+    fs.writeFileSync(
+      path.join(plugin, "package.json"),
+      `{ "name": "my-plugin", "version": "1.0.0" }`,
+    )
+    // pre-built, so `add` doesn't build it
+    fs.mkdirSync(path.join(plugin, "dist"))
+    fs.writeFileSync(path.join(plugin, "dist", "index.js"), "export {}\n")
+    fs.writeFileSync(path.join(plugin, "dist", "index.d.ts"), "export {}\n")
+
+    const result = run(quartz, [
+      "plugin",
+      "add",
+      plugin,
+      "-C",
+      path.join(site, "quartz.config.yaml"),
+    ])
+    assert.strictEqual(result.status, 0, result.stdout + result.stderr)
+    const lock = JSON.parse(fs.readFileSync(path.join(site, "quartz.lock.json"), "utf-8"))
+    assert.strictEqual(lock.plugins["my-plugin"]?.commit, "local")
+    assert.ok(!fs.existsSync(path.join(quartz, "quartz.lock.json")))
+    assert.match(fs.readFileSync(path.join(site, "quartz.config.yaml"), "utf-8"), /my-plugin/)
+    assert.ok(!fs.existsSync(path.join(quartz, "quartz.config.yaml")))
+    // installed into Quartz's .quartz/plugins, where the build loads it
+    assert.ok(fs.existsSync(path.join(quartz, ".quartz", "plugins", "my-plugin")))
+
+    const list = run(quartz, ["plugin", "list", "--config", path.join(site, "quartz.config.yaml")])
+    assert.match(list.stdout, /my-plugin/)
+
+    const missing = run(quartz, ["plugin", "list", "-C", path.join(site, "nope.yaml")])
+    assert.strictEqual(missing.status, 1)
+    assert.match(missing.stderr, /Config file not found/)
+  })
+})

@@ -7,6 +7,8 @@ if (major < 22 || (major === 22 && minor < 22)) {
   )
   process.exit(1)
 }
+import { existsSync } from "fs"
+import { resolve } from "path"
 import yargs from "yargs"
 import { hideBin } from "yargs/helpers"
 import {
@@ -121,6 +123,24 @@ yargs(hideBin(process.argv))
     (yargs) => {
       return (
         yargs
+          // like `build --config`: plugin commands read and write that config, and the
+          // quartz.lock.json next to it (cli/lockfile-path.js)
+          .option("config", {
+            string: true,
+            alias: ["C"],
+            global: true,
+            describe:
+              "path to the config file (default: ./quartz.config.yaml); quartz.lock.json is next to it",
+          })
+          .middleware((argv) => {
+            if (!argv.config) return
+            const resolved = resolve(argv.config)
+            if (!existsSync(resolved)) {
+              console.error(`Config file not found: ${resolved}`)
+              process.exit(1)
+            }
+            process.env.QUARTZ_CONFIG_PATH = resolved
+          })
           .command(
             "install [names..]",
             "Install plugins from lockfile or config",
