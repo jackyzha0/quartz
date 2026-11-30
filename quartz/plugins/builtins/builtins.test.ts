@@ -435,6 +435,42 @@ describe("links built-in", () => {
     assert.deepStrictEqual(file.data.links?.sort(), ["folder/sibling", "t"])
   })
 
+  // #2725: resolved as Obsidian does (utils 1.3.5)
+  test("a ./ link is in the page's folder, under every strategy", () => {
+    for (const markdownLinkResolution of ["shortest", "absolute", "relative"]) {
+      const { els, file } = run(
+        [a("./index", "index"), a("./sibling")],
+        "folder/special",
+        { markdownLinkResolution },
+        ["index", "folder/index", "folder/special", "folder/sibling", "sibling"],
+      )
+      const [index, sibling] = els.filter((e) => e.tagName === "a")
+      assert.strictEqual(index.properties.href, "./", markdownLinkResolution)
+      assert.strictEqual(index.properties["data-slug"], "folder/index", markdownLinkResolution)
+      assert.strictEqual(sibling.properties["data-slug"], "folder/sibling", markdownLinkResolution)
+      // the folder page, not the home page
+      assert.ok(file.data.links?.includes("folder/" as SimpleSlug), markdownLinkResolution)
+    }
+  })
+
+  test("of several pages with a name, the one under the page's folder, else the shortest path", () => {
+    const allSlugs = [
+      "index",
+      "projects/alpha/index",
+      "projects/alpha/current",
+      "projects/beta/index",
+      "projects/beta/current",
+    ]
+    const opts = { markdownLinkResolution: "shortest" }
+    const slugOf = (src: string, target: string) =>
+      run([a(target)], src, opts, allSlugs).els[0]!.properties["data-slug"]
+    // relative-mode vaults write a note in the same folder as a bare name
+    assert.strictEqual(slugOf("projects/alpha/index", "current.md"), "projects/alpha/current")
+    assert.strictEqual(slugOf("projects/beta/index", "current"), "projects/beta/current")
+    // from elsewhere, the shortest path (Obsidian sorts by path length)
+    assert.strictEqual(slugOf("index", "current"), "projects/beta/current")
+  })
+
   test("slugs.stripDiacritics: link targets are stripped like the slugs they point at (#2410)", () => {
     setSlugOptions({ stripDiacritics: true })
     try {
@@ -451,7 +487,8 @@ describe("links built-in", () => {
         ["ceske/page", "ceske/cestina", "jine/prilis", "ceske/obrazek.png"],
       )
       const [cestina, prilis] = els.filter((e) => e.tagName === "a")
-      assert.strictEqual(cestina.properties.href, "../ceske/cestina#český-nadpis")
+      // ./ is relative to ceske/page (utils 1.3.5): the same page as ../ceske/cestina
+      assert.strictEqual(cestina.properties.href, "./cestina#český-nadpis")
       assert.ok(!(cestina.properties.className as string[]).includes("broken"))
       assert.strictEqual(prilis.properties.href, "../jine/prilis")
       assert.strictEqual(
