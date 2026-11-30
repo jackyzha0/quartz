@@ -1,10 +1,15 @@
 import test, { describe } from "node:test"
 import assert from "node:assert"
+import { popoverPlacement, scrollTopFor } from "./popover-layout"
 
 type ScrollArg = { top: number; behavior?: ScrollBehavior }
+// a heading `offsetTop` px from the top of the popover's content (not scrolled)
 type FakeHeading = { offsetTop: number }
+const box = (top: number) => ({ getBoundingClientRect: () => ({ top }) })
 
 interface FakePopoverInner {
+  scrollTop: number
+  getBoundingClientRect: () => { top: number }
   scroll: (arg: ScrollArg) => void
   querySelector: (sel: string) => FakeHeading | null
   _scrolled: ScrollArg | null
@@ -25,6 +30,8 @@ interface FakePopoverElement {
 
 function makeInner(heading: FakeHeading | null = null): FakePopoverInner {
   const inner: FakePopoverInner = {
+    scrollTop: 0,
+    getBoundingClientRect: () => ({ top: 0 }),
     scroll(arg) {
       this._scrolled = arg
     },
@@ -84,7 +91,7 @@ function fixedShowPopover(
       const targetAnchor = `#popover-internal-${hash.slice(1)}`
       const heading = inner.querySelector(targetAnchor)
       if (heading) {
-        inner.scroll({ top: heading.offsetTop - 12, behavior: "instant" })
+        inner.scroll({ top: scrollTopFor(inner, box(heading.offsetTop)), behavior: "instant" })
       }
     }
   }
@@ -107,7 +114,7 @@ describe("showPopover on cache-hit with hash", () => {
     assert.deepStrictEqual(
       inner._scrolled,
       { top: 200 - 12, behavior: "instant" },
-      "scroll must target heading.offsetTop - 12",
+      "scroll must show the heading 12px below the top",
     )
     assert.deepStrictEqual(inner._selectorsQueried, ["#popover-internal-plugins"])
   })
@@ -219,5 +226,27 @@ describe("bfcache popover cleanup", () => {
     clearStalePopoversOnPageShow({ persisted: false }, root)
 
     assert.strictEqual(queried, false)
+  })
+})
+
+describe("popover layout", () => {
+  test("the popover is placed with position: fixed, which its coordinates are for", () => {
+    // Obsidian's app.css (quartz-themes-core) sets .popover { position: absolute }
+    assert.deepStrictEqual(popoverPlacement(764.4, -4.6), {
+      position: "fixed",
+      top: "0",
+      left: "0",
+      transform: "translate(764px, -5px)",
+    })
+  })
+
+  test("scrolls to a heading by its position on screen, not its offsetTop", () => {
+    // the content box starts 100px into the popover (an Obsidian theme positions
+    // .markdown-preview-view, so the heading's offsetTop counts from there)
+    const inner = { scrollTop: 0, ...box(200) }
+    assert.strictEqual(scrollTopFor(inner, box(200 + 100 + 5944)), 100 + 5944 - 12)
+    // already scrolled: the same target
+    const scrolled = { scrollTop: 3000, ...box(200) }
+    assert.strictEqual(scrollTopFor(scrolled, box(200 + 100 + 5944 - 3000)), 100 + 5944 - 12)
   })
 })
