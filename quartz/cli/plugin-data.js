@@ -1,9 +1,11 @@
 import { isHostDependency, npmPackageName, npmPluginDir } from "./npm-plugins.js"
+import { resolveLockfilePath } from "./lockfile-path.js"
 import fs from "fs"
 import path from "path"
 import { execSync } from "child_process"
 import YAML, { isMap, isNode, isScalar, isSeq } from "yaml"
 
+// Quartz's own folder; `quartz upgrade` merges this one. Plugin commands use getLockfilePath().
 const LOCKFILE_PATH = path.join(process.cwd(), "quartz.lock.json")
 const PLUGINS_DIR = path.join(process.cwd(), ".quartz", "plugins")
 const CONFIG_YAML_PATH = path.join(process.cwd(), "quartz.config.yaml")
@@ -251,12 +253,16 @@ export function writePluginsJson(data) {
   // Edit the user's file in place; when it does not exist yet, start from the
   // file we read the config from (e.g. quartz.config.default.yaml) so its
   // comments carry over.
+  // A config chosen with QUARTZ_CONFIG_PATH (`--config`) is the user's file: edited where it is
+  // (it used to be read from there and written to ./quartz.config.yaml).
+  const chosen = process.env.QUARTZ_CONFIG_PATH ? resolveConfigPath() : null
+  const target = chosen && /\.ya?ml$/.test(chosen) ? chosen : CONFIG_YAML_PATH
   let baseRaw
-  const basePath = fs.existsSync(CONFIG_YAML_PATH) ? CONFIG_YAML_PATH : resolveConfigPath()
+  const basePath = fs.existsSync(target) ? target : resolveConfigPath()
   if (fs.existsSync(basePath) && (basePath.endsWith(".yaml") || basePath.endsWith(".yml"))) {
     baseRaw = fs.readFileSync(basePath, "utf-8")
   }
-  writeDataToFile(CONFIG_YAML_PATH, rest, baseRaw)
+  writeDataToFile(target, rest, baseRaw)
 }
 
 function readDefaultPluginsJson() {
@@ -264,10 +270,16 @@ function readDefaultPluginsJson() {
   return readFileAsData(defaultPath)
 }
 
+/** quartz.lock.json of the config in use: next to it (see lockfile-path.js). */
+export function getLockfilePath() {
+  return resolveLockfilePath(resolveConfigPath())
+}
+
 export function readLockfile() {
-  if (!fs.existsSync(LOCKFILE_PATH)) return null
+  const lockfilePath = getLockfilePath()
+  if (!fs.existsSync(lockfilePath)) return null
   try {
-    return JSON.parse(fs.readFileSync(LOCKFILE_PATH, "utf-8"))
+    return JSON.parse(fs.readFileSync(lockfilePath, "utf-8"))
   } catch {
     return null
   }
@@ -281,7 +293,7 @@ export function writeLockfile(lockfile) {
     }
     lockfile = { ...lockfile, plugins: sorted }
   }
-  fs.writeFileSync(LOCKFILE_PATH, JSON.stringify(lockfile, null, 2) + "\n")
+  fs.writeFileSync(getLockfilePath(), JSON.stringify(lockfile, null, 2) + "\n")
 }
 
 /**

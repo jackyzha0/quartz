@@ -51,6 +51,7 @@ import {
 } from "../builtins"
 import { registerPluginOrigin, reportError, warn } from "../../util/diagnostics"
 import { firstPluginFrame } from "../../util/trace"
+import { currentLockfilePath } from "../../cli/lockfile-path.js"
 import {
   ensureNpmPlugin,
   isHostDependency,
@@ -319,7 +320,6 @@ async function importPluginModule(spec: ReturnType<typeof parsePluginSource>) {
 }
 
 const PLUGINS_DIR = path.join(process.cwd(), ".quartz", "plugins")
-const LOCKFILE = path.join(process.cwd(), "quartz.lock.json")
 
 /**
  * An npm plugin pinned in quartz.lock.json and installed in .quartz/plugins/@scope/name, because
@@ -469,7 +469,7 @@ export async function loadQuartzConfig(
           continue
         }
         const installed = ensureNpmPlugin(name, {
-          lockEntry: readNpmLockEntry(name, LOCKFILE),
+          lockEntry: readNpmLockEntry(name, currentLockfilePath()),
           pluginsDir: PLUGINS_DIR,
         })
         if (installed) linkPeerDependencies(npmPluginDir(name, PLUGINS_DIR))
