@@ -176,7 +176,10 @@ export interface FontsConfig extends BuiltinToggle {
   h6?: FontSpecification
   /** Use fonts registered by a theme plugin (e.g. @quartz-themes/core). Default `true`. */
   useThemeFonts?: boolean
-  /** Where fonts load from. Default `"googleFonts"`. */
+  /**
+   * Where fonts load from. Unset, it follows `theme`: `fontOrigin: "local"` → `"local"`,
+   * `cdnCaching: false` → `"selfHosted"`, else `"googleFonts"`.
+   */
   fontOrigin?: "googleFonts" | "local" | "selfHosted"
 }
 

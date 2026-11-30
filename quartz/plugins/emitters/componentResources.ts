@@ -314,8 +314,10 @@ export const ComponentResources: QuartzEmitterPlugin = () => {
       // component specific scripts and styles
       const componentResources = getComponentResources(ctx)
       let googleFontsStyleSheet = ""
-      if (cfg.theme.fontOrigin === "local") {
-        // let the user do it themselves in css
+      // the Fonts plugin (configuration.fonts, on by default) loads the fonts itself
+      const fontsPluginOn = ctx.cfg.plugins.emitters.some((e) => e.name === "Fonts")
+      if (cfg.theme.fontOrigin === "local" || fontsPluginOn) {
+        // nothing to load here: the user provides the fonts in css, or the Fonts plugin loads them
       } else if (cfg.theme.fontOrigin === "googleFonts" && !cfg.theme.cdnCaching) {
         // when cdnCaching is true, we link to google fonts in Head.tsx
         const theme = ctx.cfg.configuration.theme
