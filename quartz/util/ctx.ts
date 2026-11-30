@@ -13,6 +13,8 @@ export interface Argv {
   port: number
   wsPort: number
   remoteDevHost?: string
+  /** `--serve`: the path the dev server serves the site under ("" or e.g. "/docs"). */
+  baseDir?: string
   concurrency?: number
 }
 
