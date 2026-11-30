@@ -7,34 +7,18 @@
   "if": {
     "required": ["extends"]
   },
-  "then": {
-    "properties": {
-      "plugins": {
-        "items": {
-          "required": ["source"]
-        }
-      }
-    }
-  },
   "else": {
     "required": ["configuration", "plugins"],
     "properties": {
       "configuration": {
-        "required": ["pageTitle", "enableSPA", "locale", "theme"],
-        "properties": {
-          "theme": {
-            "required": ["fontOrigin", "cdnCaching", "typography", "colors"],
-            "properties": {
-              "colors": {
-                "required": ["lightMode", "darkMode"]
-              }
-            }
-          }
-        }
+        "$ref": "#/$defs/configuration"
+      },
+      "layout": {
+        "$ref": "#/$defs/layout"
       },
       "plugins": {
         "items": {
-          "required": ["source", "enabled"]
+          "$ref": "#/$defs/plugin"
         }
       }
     }
@@ -59,6 +43,21 @@
         }
       ]
     },
+    "configuration": {
+      "$ref": "#/$defs/configurationPatch"
+    },
+    "plugins": {
+      "type": "array",
+      "description": "Array of plugin configurations",
+      "items": {
+        "$ref": "#/$defs/pluginPatch"
+      }
+    },
+    "layout": {
+      "$ref": "#/$defs/layoutPatch"
+    }
+  },
+  "$defs": {
     "configuration": {
       "type": "object",
       "additionalProperties": false,
@@ -216,9 +215,11 @@
                     }
                   }
                 }
-              }
+              },
+              "required": ["lightMode", "darkMode"]
             }
-          }
+          },
+          "required": ["fontOrigin", "cdnCaching", "typography", "colors"]
         },
         "analytics": {
           "oneOf": [
@@ -491,152 +492,8 @@
             }
           ]
         }
-      }
-    },
-    "plugins": {
-      "type": "array",
-      "description": "Array of plugin configurations",
-      "items": {
-        "type": "object",
-        "additionalProperties": false,
-        "properties": {
-          "source": {
-            "oneOf": [
-              {
-                "type": "string",
-                "description": "Plugin source path or identifier. Supports github:user/repo, git+https://, and https:// URLs. Append #ref to pin to a specific branch or tag (e.g., github:user/repo#my-branch). Local file paths (e.g., ./my-plugin, ../sibling-plugin, /absolute/path) are also supported for local development or airgapped environments."
-              },
-              {
-                "type": "object",
-                "required": ["repo"],
-                "additionalProperties": false,
-                "properties": {
-                  "name": {
-                    "type": "string",
-                    "description": "Override name for the plugin directory. If omitted, the name is derived from the repository URL."
-                  },
-                  "repo": {
-                    "type": "string",
-                    "description": "Git repository URL (e.g., https://github.com/user/repo.git). Supports the same URL formats as the string source."
-                  },
-                  "subdir": {
-                    "type": "string",
-                    "description": "Subdirectory within the repository containing the plugin. Used when the plugin is not at the repository root."
-                  },
-                  "ref": {
-                    "type": "string",
-                    "description": "Git ref (branch or tag) to pin to. If omitted, the default branch is used."
-                  }
-                },
-                "description": "Object source with explicit repo URL and optional subdirectory, ref, and name overrides for monorepo-style plugins."
-              }
-            ],
-            "description": "Plugin source: either a string path/identifier or an object with repo/subdir configuration."
-          },
-          "enabled": {
-            "type": "boolean",
-            "description": "Whether the plugin is enabled"
-          },
-          "order": {
-            "type": "number",
-            "minimum": 0,
-            "description": "Plugin execution order"
-          },
-          "before": {
-            "description": "Plugin name(s) this plugin must run before. Checked against order: between plugins with the same order it decides, a contradiction with order is an error.",
-            "oneOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "array",
-                "items": {
-                  "type": "string"
-                },
-                "minItems": 1
-              }
-            ]
-          },
-          "after": {
-            "description": "Plugin name(s) this plugin must run after. Checked against order: between plugins with the same order it decides, a contradiction with order is an error.",
-            "oneOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "array",
-                "items": {
-                  "type": "string"
-                },
-                "minItems": 1
-              }
-            ]
-          },
-          "options": {
-            "type": "object",
-            "additionalProperties": true,
-            "description": "Plugin-specific options"
-          },
-          "layout": {
-            "type": "object",
-            "additionalProperties": false,
-            "properties": {
-              "position": {
-                "type": "string",
-                "enum": ["header", "beforeBody", "left", "right", "afterBody", "footer"],
-                "description": "Layout slot the plugin's component renders in"
-              },
-              "priority": {
-                "type": "number",
-                "description": "Order within the slot (lower renders first). Defaults to the plugin's defaultPriority, else 50."
-              },
-              "display": {
-                "type": "string",
-                "enum": ["all", "mobile-only", "desktop-only"],
-                "description": "Display mode"
-              },
-              "condition": {
-                "type": "string",
-                "description": "Render only when this condition holds. Built-in: is-index, not-index, is-folder-index, has-tags, has-backlinks, has-toc; plugins may register more. Prefix any condition with not- to negate it (not-has-tags)."
-              },
-              "group": {
-                "type": "string",
-                "description": "Layout group name"
-              },
-              "groupOptions": {
-                "type": "object",
-                "additionalProperties": false,
-                "properties": {
-                  "grow": {
-                    "type": "boolean",
-                    "description": "Flex grow"
-                  },
-                  "shrink": {
-                    "type": "boolean",
-                    "description": "Flex shrink"
-                  },
-                  "basis": {
-                    "type": "string",
-                    "description": "Flex basis"
-                  },
-                  "order": {
-                    "type": "number",
-                    "description": "Flex order"
-                  },
-                  "align": {
-                    "type": "string",
-                    "description": "Alignment"
-                  },
-                  "justify": {
-                    "type": "string",
-                    "description": "Justification"
-                  }
-                }
-              }
-            }
-          }
-        }
-      }
+      },
+      "required": ["pageTitle", "enableSPA", "locale", "theme"]
     },
     "layout": {
       "type": "object",
@@ -759,9 +616,149 @@
           "description": "Layout configuration by page type"
         }
       }
-    }
-  },
-  "$defs": {
+    },
+    "plugin": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "source": {
+          "oneOf": [
+            {
+              "type": "string",
+              "description": "Plugin source path or identifier. Supports github:user/repo, git+https://, and https:// URLs. Append #ref to pin to a specific branch or tag (e.g., github:user/repo#my-branch). Local file paths (e.g., ./my-plugin, ../sibling-plugin, /absolute/path) are also supported for local development or airgapped environments."
+            },
+            {
+              "type": "object",
+              "required": ["repo"],
+              "additionalProperties": false,
+              "properties": {
+                "name": {
+                  "type": "string",
+                  "description": "Override name for the plugin directory. If omitted, the name is derived from the repository URL."
+                },
+                "repo": {
+                  "type": "string",
+                  "description": "Git repository URL (e.g., https://github.com/user/repo.git). Supports the same URL formats as the string source."
+                },
+                "subdir": {
+                  "type": "string",
+                  "description": "Subdirectory within the repository containing the plugin. Used when the plugin is not at the repository root."
+                },
+                "ref": {
+                  "type": "string",
+                  "description": "Git ref (branch or tag) to pin to. If omitted, the default branch is used."
+                }
+              },
+              "description": "Object source with explicit repo URL and optional subdirectory, ref, and name overrides for monorepo-style plugins."
+            }
+          ],
+          "description": "Plugin source: either a string path/identifier or an object with repo/subdir configuration."
+        },
+        "enabled": {
+          "type": "boolean",
+          "description": "Whether the plugin is enabled"
+        },
+        "order": {
+          "type": "number",
+          "minimum": 0,
+          "description": "Plugin execution order"
+        },
+        "before": {
+          "description": "Plugin name(s) this plugin must run before. Checked against order: between plugins with the same order it decides, a contradiction with order is an error.",
+          "oneOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "minItems": 1
+            }
+          ]
+        },
+        "after": {
+          "description": "Plugin name(s) this plugin must run after. Checked against order: between plugins with the same order it decides, a contradiction with order is an error.",
+          "oneOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "minItems": 1
+            }
+          ]
+        },
+        "options": {
+          "type": "object",
+          "additionalProperties": true,
+          "description": "Plugin-specific options"
+        },
+        "layout": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "position": {
+              "type": "string",
+              "enum": ["header", "beforeBody", "left", "right", "afterBody", "footer"],
+              "description": "Layout slot the plugin's component renders in"
+            },
+            "priority": {
+              "type": "number",
+              "description": "Order within the slot (lower renders first). Defaults to the plugin's defaultPriority, else 50."
+            },
+            "display": {
+              "type": "string",
+              "enum": ["all", "mobile-only", "desktop-only"],
+              "description": "Display mode"
+            },
+            "condition": {
+              "type": "string",
+              "description": "Render only when this condition holds. Built-in: is-index, not-index, is-folder-index, has-tags, has-backlinks, has-toc; plugins may register more. Prefix any condition with not- to negate it (not-has-tags)."
+            },
+            "group": {
+              "type": "string",
+              "description": "Layout group name"
+            },
+            "groupOptions": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "grow": {
+                  "type": "boolean",
+                  "description": "Flex grow"
+                },
+                "shrink": {
+                  "type": "boolean",
+                  "description": "Flex shrink"
+                },
+                "basis": {
+                  "type": "string",
+                  "description": "Flex basis"
+                },
+                "order": {
+                  "type": "number",
+                  "description": "Flex order"
+                },
+                "align": {
+                  "type": "string",
+                  "description": "Alignment"
+                },
+                "justify": {
+                  "type": "string",
+                  "description": "Justification"
+                }
+              }
+            }
+          }
+        }
+      },
+      "required": ["source", "enabled"]
+    },
     "font": {
       "oneOf": [
         {
@@ -791,6 +788,839 @@
         }
       ],
       "description": "A font name (any Google Font), or { name, weights, includeItalic }"
+    },
+    "configurationPatch": {
+      "$comment": "Generated from $defs.configuration by quartz/cli/config-schema.js; don't edit.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "pageTitle": {
+          "type": "string",
+          "description": "The title of the website"
+        },
+        "pageTitleSuffix": {
+          "type": ["string", "null"],
+          "description": "Suffix appended to page titles"
+        },
+        "enableSPA": {
+          "type": "boolean",
+          "description": "Enable single-page application mode"
+        },
+        "enablePopovers": {
+          "type": ["boolean", "null"],
+          "description": "Enable hover popovers for links"
+        },
+        "prefetch": {
+          "type": ["string", "null"],
+          "enum": ["viewport", "hover", "off", null],
+          "default": "viewport",
+          "description": "Fetch pages before their links are followed: links on screen and pointed at (viewport), only links pointed at (hover), or never (off)"
+        },
+        "locale": {
+          "type": "string",
+          "description": "Locale code for the site"
+        },
+        "baseUrl": {
+          "type": ["string", "null"],
+          "description": "Base URL for the site"
+        },
+        "theme": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "fontOrigin": {
+              "type": "string",
+              "enum": ["googleFonts", "local"],
+              "description": "Source of fonts"
+            },
+            "cdnCaching": {
+              "type": "boolean",
+              "description": "Enable CDN caching"
+            },
+            "typography": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "title": {
+                  "description": "Font for the site title (default: the header font)",
+                  "anyOf": [
+                    {
+                      "$ref": "#/$defs/font"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "header": {
+                  "description": "Font for headers",
+                  "anyOf": [
+                    {
+                      "$ref": "#/$defs/font"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "body": {
+                  "description": "Font for body text",
+                  "anyOf": [
+                    {
+                      "$ref": "#/$defs/font"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "code": {
+                  "description": "Font for code",
+                  "anyOf": [
+                    {
+                      "$ref": "#/$defs/font"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                }
+              }
+            },
+            "colors": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "lightMode": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "light": {
+                      "type": ["string", "null"],
+                      "description": "Light color"
+                    },
+                    "lightgray": {
+                      "type": ["string", "null"],
+                      "description": "Light gray color"
+                    },
+                    "gray": {
+                      "type": ["string", "null"],
+                      "description": "Gray color"
+                    },
+                    "darkgray": {
+                      "type": ["string", "null"],
+                      "description": "Dark gray color"
+                    },
+                    "dark": {
+                      "type": ["string", "null"],
+                      "description": "Dark color"
+                    },
+                    "secondary": {
+                      "type": ["string", "null"],
+                      "description": "Secondary color"
+                    },
+                    "tertiary": {
+                      "type": ["string", "null"],
+                      "description": "Tertiary color"
+                    },
+                    "highlight": {
+                      "type": ["string", "null"],
+                      "description": "Highlight color"
+                    },
+                    "textHighlight": {
+                      "type": ["string", "null"],
+                      "description": "Text highlight color"
+                    }
+                  }
+                },
+                "darkMode": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "light": {
+                      "type": ["string", "null"],
+                      "description": "Light color"
+                    },
+                    "lightgray": {
+                      "type": ["string", "null"],
+                      "description": "Light gray color"
+                    },
+                    "gray": {
+                      "type": ["string", "null"],
+                      "description": "Gray color"
+                    },
+                    "darkgray": {
+                      "type": ["string", "null"],
+                      "description": "Dark gray color"
+                    },
+                    "dark": {
+                      "type": ["string", "null"],
+                      "description": "Dark color"
+                    },
+                    "secondary": {
+                      "type": ["string", "null"],
+                      "description": "Secondary color"
+                    },
+                    "tertiary": {
+                      "type": ["string", "null"],
+                      "description": "Tertiary color"
+                    },
+                    "highlight": {
+                      "type": ["string", "null"],
+                      "description": "Highlight color"
+                    },
+                    "textHighlight": {
+                      "type": ["string", "null"],
+                      "description": "Text highlight color"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "analytics": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "object",
+              "description": "Analytics configuration"
+            }
+          ],
+          "description": "Analytics configuration (null to disable)"
+        },
+        "ignorePatterns": {
+          "type": ["array", "null"],
+          "items": {
+            "type": "string"
+          },
+          "description": "Patterns to ignore during processing"
+        },
+        "publishAssets": {
+          "type": ["string", "null"],
+          "enum": ["all", "referenced", null],
+          "default": "all",
+          "description": "Controls which assets are copied to public. \"all\" copies all non-markdown files; \"referenced\" only copies assets referenced by published pages"
+        },
+        "slugs": {
+          "type": ["object", "null"],
+          "additionalProperties": false,
+          "description": "How file paths become URLs (slugs).",
+          "properties": {
+            "stripDiacritics": {
+              "type": ["boolean", "null"],
+              "default": false,
+              "description": "Strip accents and other diacritics from generated slugs (české/čeština.md → ceske/cestina). Applies to file and folder names, aliases and permalinks; links are resolved the same way."
+            }
+          }
+        },
+        "frontmatter": {
+          "description": "Built-in frontmatter parsing: titles, tags, aliases, dates, drafts. Default order 0.",
+          "oneOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "enabled": {
+                  "type": ["boolean", "null"],
+                  "description": "Set to false to turn this built-in off (e.g. to replace it with a plugin)."
+                },
+                "order": {
+                  "type": ["number", "null"],
+                  "description": "Position among plugins of the same category (same scale as plugin `order`)."
+                },
+                "delimiters": {
+                  "description": "Frontmatter delimiters. Default \"---\".",
+                  "oneOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      },
+                      "minItems": 2,
+                      "maxItems": 2
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "language": {
+                  "enum": ["yaml", "toml"],
+                  "description": "Frontmatter language. Default yaml."
+                }
+              }
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "links": {
+          "description": "Built-in link processing (formerly the crawl-links plugin): relative hrefs, link classes, outgoing links for backlinks and graph. Default order 60.",
+          "oneOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "enabled": {
+                  "type": ["boolean", "null"],
+                  "description": "Set to false to turn this built-in off (e.g. to replace it with a plugin)."
+                },
+                "order": {
+                  "type": ["number", "null"],
+                  "description": "Position among plugins of the same category (same scale as plugin `order`)."
+                },
+                "markdownLinkResolution": {
+                  "enum": ["absolute", "relative", "shortest"],
+                  "description": "How to resolve Markdown link paths. Default shortest."
+                },
+                "prettyLinks": {
+                  "type": ["boolean", "null"],
+                  "description": "Strip folders from link text. Default true."
+                },
+                "openLinksInNewTab": {
+                  "type": ["boolean", "null"],
+                  "description": "Open external links in a new tab. Default false."
+                },
+                "lazyLoad": {
+                  "type": ["boolean", "null"],
+                  "description": "Lazy-load images, videos, audio and iframes. Default false."
+                },
+                "externalLinkIcon": {
+                  "type": ["boolean", "null"],
+                  "description": "Show an icon after external links. Default true."
+                },
+                "disableBrokenWikilinks": {
+                  "type": ["boolean", "null"],
+                  "description": "Add a `broken` class to internal links whose target does not exist, as Obsidian marks unresolved links. Default true."
+                }
+              }
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "drafts": {
+          "description": "Built-in draft handling (formerly the remove-draft plugin): pages with `draft: true` are not published.",
+          "oneOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "enabled": {
+                  "type": ["boolean", "null"],
+                  "description": "Set to false to turn this built-in off (e.g. to replace it with a plugin)."
+                },
+                "order": {
+                  "type": ["number", "null"],
+                  "description": "Position among plugins of the same category (same scale as plugin `order`)."
+                },
+                "publish": {
+                  "type": ["boolean", "null"],
+                  "description": "Publish drafts anyway. Default false."
+                }
+              }
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "contentIndex": {
+          "description": "Built-in content index (formerly the content-index plugin): static/contentIndex.json, sitemap.xml and RSS.",
+          "oneOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "enabled": {
+                  "type": ["boolean", "null"],
+                  "description": "Set to false to turn this built-in off (e.g. to replace it with a plugin)."
+                },
+                "order": {
+                  "type": ["number", "null"],
+                  "description": "Position among plugins of the same category (same scale as plugin `order`)."
+                },
+                "enableSiteMap": {
+                  "type": ["boolean", "null"],
+                  "description": "Emit sitemap.xml. Default true."
+                },
+                "enableRSS": {
+                  "type": ["boolean", "null"],
+                  "description": "Emit an RSS feed. Default true."
+                },
+                "rssLimit": {
+                  "type": ["number", "null"],
+                  "description": "Maximum number of RSS items. Default 10."
+                },
+                "rssFullHtml": {
+                  "type": ["boolean", "null"],
+                  "description": "Full page HTML in RSS items. Default false."
+                },
+                "rssSlug": {
+                  "type": ["string", "null"],
+                  "description": "RSS feed slug (index → index.xml). Default index."
+                },
+                "includeEmptyFiles": {
+                  "type": ["boolean", "null"],
+                  "description": "Include pages without text. Default true."
+                }
+              }
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "fonts": {
+          "description": "Built-in font loading (formerly the quartz-fonts plugin): Google Fonts, self-hosted or local, and per-heading fonts.",
+          "oneOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "enabled": {
+                  "type": ["boolean", "null"],
+                  "description": "Set to false to turn this built-in off (e.g. to replace it with a plugin)."
+                },
+                "order": {
+                  "type": ["number", "null"],
+                  "description": "Position among plugins of the same category (same scale as plugin `order`)."
+                },
+                "fontOrigin": {
+                  "enum": ["googleFonts", "selfHosted", "local"],
+                  "description": "Where fonts load from: Google Fonts (default), downloaded at build time and served from the site (selfHosted), or not loaded at all (local)."
+                },
+                "title": {
+                  "description": "Overrides theme.typography.title",
+                  "anyOf": [
+                    {
+                      "$ref": "#/$defs/font"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "header": {
+                  "description": "Overrides theme.typography.header",
+                  "anyOf": [
+                    {
+                      "$ref": "#/$defs/font"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "body": {
+                  "description": "Overrides theme.typography.body",
+                  "anyOf": [
+                    {
+                      "$ref": "#/$defs/font"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "code": {
+                  "description": "Overrides theme.typography.code",
+                  "anyOf": [
+                    {
+                      "$ref": "#/$defs/font"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "interface": {
+                  "description": "Font for interface elements (Obsidian's --font-interface)",
+                  "anyOf": [
+                    {
+                      "$ref": "#/$defs/font"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "h1": {
+                  "description": "Font for h1 headings (default: the header font)",
+                  "anyOf": [
+                    {
+                      "$ref": "#/$defs/font"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "h2": {
+                  "description": "Font for h2 headings (default: the header font)",
+                  "anyOf": [
+                    {
+                      "$ref": "#/$defs/font"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "h3": {
+                  "description": "Font for h3 headings (default: the header font)",
+                  "anyOf": [
+                    {
+                      "$ref": "#/$defs/font"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "h4": {
+                  "description": "Font for h4 headings (default: the header font)",
+                  "anyOf": [
+                    {
+                      "$ref": "#/$defs/font"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "h5": {
+                  "description": "Font for h5 headings (default: the header font)",
+                  "anyOf": [
+                    {
+                      "$ref": "#/$defs/font"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "h6": {
+                  "description": "Font for h6 headings (default: the header font)",
+                  "anyOf": [
+                    {
+                      "$ref": "#/$defs/font"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "useThemeFonts": {
+                  "type": ["boolean", "null"],
+                  "description": "Use the fonts of a theme plugin such as @quartz-themes/core. Default true."
+                }
+              }
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      }
+    },
+    "layoutPatch": {
+      "$comment": "Generated from $defs.layout by quartz/cli/config-schema.js; don't edit.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "groups": {
+          "type": ["object", "null"],
+          "additionalProperties": {
+            "type": ["object", "null"],
+            "properties": {
+              "priority": {
+                "type": ["number", "null"],
+                "description": "Explicit priority for the group (lower renders first). Defaults to the first member's priority."
+              },
+              "direction": {
+                "type": ["string", "null"],
+                "enum": ["row", "row-reverse", "column", "column-reverse", null],
+                "description": "Flex direction"
+              },
+              "wrap": {
+                "oneOf": [
+                  {
+                    "type": "string",
+                    "enum": ["nowrap", "wrap", "wrap-reverse"]
+                  },
+                  {
+                    "type": "boolean"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "Flex wrap"
+              },
+              "gap": {
+                "type": ["string", "null"],
+                "description": "Gap between items"
+              }
+            }
+          },
+          "description": "Layout groups configuration"
+        },
+        "sidebars": {
+          "type": ["object", "null"],
+          "additionalProperties": false,
+          "description": "How each sidebar handles content taller than the screen: fit (default; one screen tall, components shrink and scroll), scroll (stays in view, scrolls itself), static (scrolls away with the page).",
+          "properties": {
+            "left": {
+              "enum": ["fit", "scroll", "static"],
+              "description": "Left sidebar mode"
+            },
+            "right": {
+              "enum": ["fit", "scroll", "static"],
+              "description": "Right sidebar mode"
+            }
+          }
+        },
+        "byPageType": {
+          "type": ["object", "null"],
+          "additionalProperties": {
+            "type": ["object", "null"],
+            "additionalProperties": false,
+            "properties": {
+              "exclude": {
+                "type": ["array", "null"],
+                "items": {
+                  "type": "string"
+                },
+                "description": "Excluded plugins for this page type"
+              },
+              "positions": {
+                "type": ["object", "null"],
+                "additionalProperties": false,
+                "properties": {
+                  "header": {
+                    "type": ["array", "null"],
+                    "maxItems": 0
+                  },
+                  "beforeBody": {
+                    "type": ["array", "null"],
+                    "maxItems": 0
+                  },
+                  "afterBody": {
+                    "type": ["array", "null"],
+                    "maxItems": 0
+                  },
+                  "left": {
+                    "type": ["array", "null"],
+                    "maxItems": 0
+                  },
+                  "right": {
+                    "type": ["array", "null"],
+                    "maxItems": 0
+                  },
+                  "footer": {
+                    "type": ["array", "null"],
+                    "maxItems": 0
+                  }
+                },
+                "description": "Clear slots for this page type, e.g. right: []"
+              },
+              "template": {
+                "type": ["string", "null"],
+                "description": "Page frame to use for this page type (e.g. default, full-width, minimal)"
+              },
+              "sidebars": {
+                "type": ["object", "null"],
+                "additionalProperties": false,
+                "description": "Sidebar modes for this page type (merged over layout.sidebars).",
+                "properties": {
+                  "left": {
+                    "enum": ["fit", "scroll", "static"],
+                    "description": "Left sidebar mode"
+                  },
+                  "right": {
+                    "enum": ["fit", "scroll", "static"],
+                    "description": "Right sidebar mode"
+                  }
+                }
+              }
+            }
+          },
+          "description": "Layout configuration by page type"
+        }
+      }
+    },
+    "pluginPatch": {
+      "$comment": "Generated from $defs.plugin by quartz/cli/config-schema.js; don't edit.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "source": {
+          "oneOf": [
+            {
+              "type": "string",
+              "description": "Plugin source path or identifier. Supports github:user/repo, git+https://, and https:// URLs. Append #ref to pin to a specific branch or tag (e.g., github:user/repo#my-branch). Local file paths (e.g., ./my-plugin, ../sibling-plugin, /absolute/path) are also supported for local development or airgapped environments."
+            },
+            {
+              "type": "object",
+              "required": ["repo"],
+              "additionalProperties": false,
+              "properties": {
+                "name": {
+                  "type": "string",
+                  "description": "Override name for the plugin directory. If omitted, the name is derived from the repository URL."
+                },
+                "repo": {
+                  "type": "string",
+                  "description": "Git repository URL (e.g., https://github.com/user/repo.git). Supports the same URL formats as the string source."
+                },
+                "subdir": {
+                  "type": "string",
+                  "description": "Subdirectory within the repository containing the plugin. Used when the plugin is not at the repository root."
+                },
+                "ref": {
+                  "type": "string",
+                  "description": "Git ref (branch or tag) to pin to. If omitted, the default branch is used."
+                }
+              },
+              "description": "Object source with explicit repo URL and optional subdirectory, ref, and name overrides for monorepo-style plugins."
+            }
+          ],
+          "description": "Plugin source: either a string path/identifier or an object with repo/subdir configuration."
+        },
+        "enabled": {
+          "type": "boolean",
+          "description": "Whether the plugin is enabled"
+        },
+        "order": {
+          "type": ["number", "null"],
+          "minimum": 0,
+          "description": "Plugin execution order"
+        },
+        "before": {
+          "description": "Plugin name(s) this plugin must run before. Checked against order: between plugins with the same order it decides, a contradiction with order is an error.",
+          "oneOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "minItems": 1
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "after": {
+          "description": "Plugin name(s) this plugin must run after. Checked against order: between plugins with the same order it decides, a contradiction with order is an error.",
+          "oneOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "minItems": 1
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "options": {
+          "type": ["object", "null"],
+          "additionalProperties": true,
+          "description": "Plugin-specific options"
+        },
+        "layout": {
+          "type": ["object", "null"],
+          "additionalProperties": false,
+          "properties": {
+            "position": {
+              "type": ["string", "null"],
+              "enum": ["header", "beforeBody", "left", "right", "afterBody", "footer", null],
+              "description": "Layout slot the plugin's component renders in"
+            },
+            "priority": {
+              "type": ["number", "null"],
+              "description": "Order within the slot (lower renders first). Defaults to the plugin's defaultPriority, else 50."
+            },
+            "display": {
+              "type": ["string", "null"],
+              "enum": ["all", "mobile-only", "desktop-only", null],
+              "description": "Display mode"
+            },
+            "condition": {
+              "type": ["string", "null"],
+              "description": "Render only when this condition holds. Built-in: is-index, not-index, is-folder-index, has-tags, has-backlinks, has-toc; plugins may register more. Prefix any condition with not- to negate it (not-has-tags)."
+            },
+            "group": {
+              "type": ["string", "null"],
+              "description": "Layout group name"
+            },
+            "groupOptions": {
+              "type": ["object", "null"],
+              "additionalProperties": false,
+              "properties": {
+                "grow": {
+                  "type": ["boolean", "null"],
+                  "description": "Flex grow"
+                },
+                "shrink": {
+                  "type": ["boolean", "null"],
+                  "description": "Flex shrink"
+                },
+                "basis": {
+                  "type": ["string", "null"],
+                  "description": "Flex basis"
+                },
+                "order": {
+                  "type": ["number", "null"],
+                  "description": "Flex order"
+                },
+                "align": {
+                  "type": ["string", "null"],
+                  "description": "Alignment"
+                },
+                "justify": {
+                  "type": ["string", "null"],
+                  "description": "Justification"
+                }
+              }
+            }
+          }
+        }
+      },
+      "required": ["source"]
     }
   }
 }
