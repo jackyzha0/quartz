@@ -536,6 +536,43 @@ describe("links built-in", () => {
     })
   })
 
+  describe("permalinks", () => {
+    // `Image formats/Cover.md` has `permalink: x/front`; `Other/Front.md` is a note named Front
+    const permalinkCtx = () =>
+      ({
+        allSlugs: ["index", "image-formats/cover", "other/front", "cards/image", "x/front"],
+        allFiles: ["index.md", "Image formats/Cover.md", "Other/Front.md", "Cards/Image.md"],
+        permalinks: { "Image formats/Cover.md": "x/front" },
+        aliases: {},
+      }) as unknown as BuildCtx
+    const resolve = (links: Element[]) => {
+      const tree: Root = { type: "root", children: links }
+      const file = new VFile("")
+      file.data = { slug: "cards/image" as FullSlug, relativePath: "Cards/Image.md" as FilePath }
+      const [factory] = Links({ markdownLinkResolution: "shortest" }).htmlPlugins!(
+        permalinkCtx(),
+      ) as [() => (t: Root, f: VFile) => void]
+      factory()(tree, file)
+      return tree.children as Element[]
+    }
+
+    test("a link resolves by file name, not by a permalink with that name (#2743)", () => {
+      const [front, cover] = resolve([a("Front"), a("Cover#x")])
+      // as in Obsidian: Other/Front.md is the only note named Front
+      assert.strictEqual(front!.properties["data-slug"], "other/front")
+      assert.strictEqual(front!.properties.href, "../other/front")
+      // the note named Cover is published at its permalink
+      assert.strictEqual(cover!.properties["data-slug"], "x/front")
+      assert.strictEqual(cover!.properties.href, "../x/front#x")
+    })
+
+    test("a link to a permalink's address still reaches the page", () => {
+      const [link] = resolve([a("x/front")])
+      assert.strictEqual(link!.properties["data-slug"], "x/front")
+      assert.ok(!(link!.properties.className as string[]).includes("broken"))
+    })
+  })
+
   test("slugs.stripDiacritics: link targets are stripped like the slugs they point at (#2410)", () => {
     setSlugOptions({ stripDiacritics: true })
     try {
