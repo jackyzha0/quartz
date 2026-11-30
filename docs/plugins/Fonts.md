@@ -24,7 +24,7 @@ configuration:
     h1: { name: Playfair Display, weights: [700] }
 ```
 
-- `fontOrigin`: where fonts load from. Default `"googleFonts"`.
+- `fontOrigin`: where fonts load from. Unset, it follows `theme` (see [[configuration#General Configuration|configuration]]): `"local"` when `theme.fontOrigin` is `"local"`, `"selfHosted"` when `theme.cdnCaching` is `false`, else `"googleFonts"`.
   - `"googleFonts"`: link the fonts from Google Fonts.
   - `"selfHosted"`: download them from Google Fonts at build time and serve them from your site (`static/fonts/`), so the site is self-contained.
   - `"local"`: don't load anything; the fonts must be available otherwise.

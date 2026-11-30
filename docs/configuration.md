@@ -97,7 +97,7 @@ This part of the configuration concerns anything that can affect the whole site.
     - Turning it on changes the URLs of existing pages. Quartz writes a redirect from each page's, folder's and alias's old address (the slug with its diacritics) to the new one, so links shared elsewhere keep working. Old `permalink` addresses are not redirected; add them as `aliases` if they need to keep working.
 - `ignorePatterns`: a list of [glob](<https://en.wikipedia.org/wiki/Glob_(programming)>) patterns that Quartz should ignore and not search through when looking for files inside the `content` folder. See [[private pages]] for more details.
 - `theme`: configure how the site looks.
-  - `fontOrigin`: where to load fonts from.
+  - `fontOrigin`: where to load fonts from. The [[plugins/Fonts|Fonts]] built-in (on by default) loads every font, as set here unless `configuration.fonts.fontOrigin` says otherwise; that setting wins.
     - `"googleFonts"` (default): loads fonts from Google Fonts API. Fastest option, especially with CDN caching enabled.
     - `"local"`: Quartz loads no fonts at all; you provide them. The `typography` names are still used as the font families, so declare matching `@font-face` rules in `quartz/styles/custom.scss` and put the font files in `quartz/static/fonts/` (served at `static/fonts/`):
 
@@ -110,7 +110,7 @@ This part of the configuration concerns anything that can affect the whole site.
       ```
 
       Use a path relative to the site root like above (no leading `/`) so it also works when the site is served from a subpath. To have Quartz download Google Fonts at build time and serve them from your site instead, set `configuration.fonts.fontOrigin: selfHosted` (see [[plugins/Fonts|Fonts]]).
-  - `cdnCaching`: if `true` (default), use Google CDN to cache the fonts. This will generally be faster. Disable (`false`) this if you want Quartz to download the fonts to be self-contained.
+  - `cdnCaching`: if `true` (default), use Google CDN to cache the fonts. This will generally be faster. Disable (`false`) this if you want Quartz to download the fonts to be self-contained (the same as `configuration.fonts.fontOrigin: selfHosted`).
   - `typography`: what fonts to use. Any font available on [Google Fonts](https://fonts.google.com/) works here, as a name or with its weights (see [[#Fonts]]).
     - `title`: font for the title of the site (optional, same as `header` by default)
     - `header`: font to use for headers

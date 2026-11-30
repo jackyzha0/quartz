@@ -24,6 +24,8 @@ import {
 import {
   buildLayeredCSS,
   buildUnlayeredCSS,
+  fontOriginOf,
+  Fonts,
   googleFontHref,
   resolveFontSpecs,
   resolveFonts,
@@ -1130,6 +1132,41 @@ describe("fonts built-in", () => {
       single({ name: "Lora", weights: [700], includeItalic: true }),
       /family=Lora:ital,wght@0,700;1,700&/,
     )
+  })
+
+  test("fontOrigin unset follows the theme's font settings (#2741)", () => {
+    const googleFonts = { fontOrigin: "googleFonts", cdnCaching: true }
+    assert.strictEqual(fontOriginOf({}, googleFonts), "googleFonts")
+    assert.strictEqual(fontOriginOf({}, undefined), "googleFonts")
+    assert.strictEqual(fontOriginOf({}, { fontOrigin: "local", cdnCaching: true }), "local")
+    assert.strictEqual(
+      fontOriginOf({}, { fontOrigin: "googleFonts", cdnCaching: false }),
+      "selfHosted",
+    )
+    assert.strictEqual(fontOriginOf({ fontOrigin: "local" }, googleFonts), "local")
+    assert.strictEqual(
+      fontOriginOf({ fontOrigin: "googleFonts" }, { fontOrigin: "local" }),
+      "googleFonts",
+    )
+  })
+
+  test("the plugin links Google Fonts only when fonts load from there (#2741)", () => {
+    delete (globalThis as Record<string, unknown>).__quartzFonts
+    const head = (options: object, theme: object) => {
+      const ctx = { cfg: { configuration: { theme } } } as unknown as BuildCtx
+      const resources = Fonts(options)!.externalResources!(ctx) as { additionalHead: unknown[] }
+      return JSON.stringify(
+        resources.additionalHead.map((h) => (typeof h === "function" ? h({ slug: "index" }) : h)),
+      )
+    }
+    const theme = { fontOrigin: "googleFonts", cdnCaching: true, typography: { header: "Lora" } }
+    // Quartz's <Head> no longer links the theme's fonts: the plugin does, with them all
+    assert.match(head({}, theme), /fonts\.googleapis\.com\/css2\?family=Lora/)
+    assert.doesNotMatch(head({ fontOrigin: "local" }, theme), /googleapis/)
+    assert.doesNotMatch(head({}, { ...theme, fontOrigin: "local" }), /googleapis/)
+    const selfHosted = head({}, { ...theme, cdnCaching: false })
+    assert.doesNotMatch(selfHosted, /googleapis/)
+    assert.match(selfHosted, /static\/fonts\/quartz-fonts\.css/)
   })
 
   test("explicit body/interface/code fonts set Obsidian's overrides on body", () => {

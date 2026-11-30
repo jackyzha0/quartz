@@ -438,7 +438,7 @@
                 },
                 "fontOrigin": {
                   "enum": ["googleFonts", "selfHosted", "local"],
-                  "description": "Where fonts load from: Google Fonts (default), downloaded at build time and served from the site (selfHosted), or not loaded at all (local)."
+                  "description": "Where fonts load from: Google Fonts, downloaded at build time and served from the site (selfHosted), or not loaded at all (local). Unset, it follows theme: local with theme.fontOrigin local, selfHosted with theme.cdnCaching false, else googleFonts."
                 },
                 "title": {
                   "description": "Overrides theme.typography.title",
@@ -1211,7 +1211,7 @@
                 },
                 "fontOrigin": {
                   "enum": ["googleFonts", "selfHosted", "local"],
-                  "description": "Where fonts load from: Google Fonts (default), downloaded at build time and served from the site (selfHosted), or not loaded at all (local)."
+                  "description": "Where fonts load from: Google Fonts, downloaded at build time and served from the site (selfHosted), or not loaded at all (local). Unset, it follows theme: local with theme.fontOrigin local, selfHosted with theme.cdnCaching false, else googleFonts."
                 },
                 "title": {
                   "description": "Overrides theme.typography.title",
