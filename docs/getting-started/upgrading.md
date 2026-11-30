@@ -28,6 +28,51 @@ npx quartz plugin install --latest
 
 See the [[upgrade|CLI reference for upgrade]] for more details on available flags.
 
+## Upgrading from 5.4.0 to 5.4.1
+
+5.4.1 is a patch release. Upgrade as usual:
+
+```bash
+npx quartz upgrade
+```
+
+### Changes you may notice
+
+- **Links resolve as in Obsidian in more cases** (with the default `markdownLinkResolution: shortest`; see [[CrawlLinks]]). A link can now reach a different page than before:
+  - `[[./index|index]]` in a subfolder links to that folder's index page. It went to the home page.
+  - When several notes share a name, a link reaches the one under the linking note's folder, else the one with the shortest path. Before, a link such as `[Status](current.md)` in a vault where several folders have a `current.md` could point to a page that doesn't exist.
+  - A `../` link that names no note there resolves from the folder it leads to, and a link starting with `/` is a path from the content folder's root.
+- **Popovers with an Obsidian theme** ([[ThemesCore]]) show next to their link. On a scrolled page they appeared too high, often off screen, so links to headings and an embed's "link to original" seemed to show no popover.
+- **`npx quartz plugin install`** no longer changes `quartz.lock.json` when it reinstalls a pinned npm plugin (after a fresh clone or in CI).
+
+## Upgrading from 5.3 to 5.4
+
+```bash
+npx quartz upgrade
+npx quartz plugin install --latest
+```
+
+### Changes you may notice
+
+- **npm plugins are pinned in `quartz.lock.json`**: `npx quartz plugin add @scope/plugin` and `plugin install --from-config` no longer add npm plugins to Quartz's `package.json`. They are pinned in `quartz.lock.json` and installed into `.quartz/plugins/`, like Git plugins, so `npx quartz upgrade` can't conflict with them in `package.json` and `npm ci` can't remove them. See [[cli/plugin]].
+
+  npm plugins that are already in your `package.json` (added by `plugin add` before 5.4, or the Excalidraw plugin of the `obsidian` and `ttrpg` templates) keep working from there: when a plugin is in both, `package.json` wins. To move one to the lockfile, uninstall it and let Quartz pin it, then commit `package.json`, `package-lock.json` and `quartz.lock.json`:
+
+  ```bash
+  npm uninstall @quartz-community/obsidian-plugin-excalidraw
+  npx quartz plugin install --from-config
+  ```
+
+- **`extends` is stable** for `default` and local paths: its merge rules won't change in a minor release. `https://` URLs stay experimental. See [[configuration#Extending the default configuration]].
+- **Keys starting with `$` are reserved** in every file of an `extends` chain (the top-level `$schema` aside), for future merge operators. A config that uses one stops with an error naming the key; rename it. Configs without `extends` are not affected.
+- **`quartz.lock.json` sits next to the config file**. With `quartz.config.yaml` in Quartz's folder nothing changes. With `--config` pointing elsewhere, the lockfile is read and written in that folder. An existing `quartz.lock.json` in Quartz's folder is still used until that folder has one of its own. Plugin commands now take `--config` / `-C` too, and with `QUARTZ_CONFIG_PATH` they edit that file instead of `./quartz.config.yaml`. See [[cli/build#Custom config file]].
+
+### New
+
+- The [[github-action|Quartz GitHub Action]] builds a site from a repository that holds only your notes.
+
+See [[whats-new#New in 5.4|What's new in 5.4]].
+
 ## Upgrading from 5.3.0 to 5.3.1
 
 5.3.1 is a patch release: fixes from a test audit of Quartz and its plugins, many checked against Obsidian. Upgrade as usual:
@@ -91,7 +136,7 @@ npx quartz plugin install --latest
 
 ### New options
 
-- `extends` (experimental) and `before`/`after` on plugin entries. See [[configuration#Extending the default configuration]].
+- `extends` (experimental in 5.3, stable since 5.4) and `before`/`after` on plugin entries. See [[configuration#Extending the default configuration]].
 - `configuration.slugs.stripDiacritics`. See [[configuration#General Configuration]].
 - The layout conditions `is-index`, `is-folder-index` and `not-<condition>`. See [[layout#Conditional Rendering]].
 - [[plugins/Explorer|Explorer]]: `sort`, `rootFolder`, and `order` in YAML. [[GitHubFlavoredMarkdown]]: `singleTilde`, `replacements`. [[ObsidianFlavoredMarkdown]]: `math`, `markdownEmbeds`, `blockWrappers`, `foldHeadings`, `foldLists`. [[CanvasPage]]: `wheelBehavior`, `textNodeMarkdown`.

@@ -30,6 +30,9 @@ Follow these in order:
 3. **[[installation#Setting Up Your GitHub Repository|Push to GitHub]]** — Create a repository and push your site with `npx quartz sync`
 4. **[[hosting|Deploy]]** — Host your site for free on GitHub Pages, Cloudflare, Netlify, or Vercel
 
+> [!tip]
+> To publish notes from a GitHub repository without a copy of Quartz, skip these steps and use the [[github-action|Quartz GitHub Action]].
+
 ## Upgrading & Migrating
 
 - **[[whats-new|What's New in Quartz 5]]** — Overview of new features and changes

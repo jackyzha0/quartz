@@ -6,6 +6,9 @@ aliases:
 
 This page walks you through the full Quartz setup: from getting the source code to previewing your site locally, then pushing it to GitHub.
 
+> [!tip] Only want to publish your notes?
+> To publish an Obsidian vault or a `docs/` folder on GitHub Pages without changing Quartz itself, you don't need your own copy of Quartz: the [[github-action|Quartz GitHub Action]] builds the site from a repository that holds only your notes. Follow this page to preview your site locally, customize Quartz's code, or host it elsewhere.
+
 ## 1. Get Quartz
 
 There are two ways to get started. Pick whichever you prefer:

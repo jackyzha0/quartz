@@ -33,6 +33,9 @@ Your site is now running at `http://localhost:8080`. From here:
 - **[[installation|Push to GitHub]]** with `npx quartz sync`
 - **[[hosting|Deploy]]** to GitHub Pages, Cloudflare, Netlify, or Vercel
 
+> [!tip] Notes on GitHub
+> If your notes are already in a GitHub repository, the [[github-action|Quartz GitHub Action]] publishes them to GitHub Pages without cloning Quartz.
+
 For the full walkthrough, see the [[getting-started/index|Getting Started]] guide.
 
 ### Returning User?

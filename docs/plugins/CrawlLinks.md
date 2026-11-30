@@ -24,10 +24,13 @@ configuration:
 
 Options:
 
-- `markdownLinkResolution`: Sets the strategy for resolving Markdown paths, can be `"absolute"`, `"relative"` or `"shortest"` (default; the `crawl-links` plugin defaulted to `"absolute"`). You should use the same setting here as in [[Obsidian compatibility|Obsidian]].
-  - `absolute`: Path relative to the root of the content folder.
-  - `relative`: Path relative to the file you are linking from.
-  - `shortest`: Name of the file. If this isn't enough to identify the file, use the full absolute path.
+- `markdownLinkResolution`: how link targets (in wikilinks and Markdown links) are read: `"shortest"` (default; the `crawl-links` plugin defaulted to `"absolute"`), `"absolute"` or `"relative"`.
+  - `shortest`: as Obsidian resolves links, whatever its "New link format" setting. A target (`note`, `folder/note`) matches every page whose path ends with it, case-insensitively. With one match, the link goes there. With several, it goes to the page whose path is exactly the target, else to a page in the linking note's folder or below it, else to any other; among those, the page with the shortest path wins (Quartz breaks a tie alphabetically; Obsidian by its own file order). A target starting with `./` or `../` is a path from the linking note's folder, and one starting with `/` a path from the root of the content folder.
+  - `absolute`: a target is a path from the root of the content folder, as Obsidian writes links with "Absolute path in vault". A bare name only reaches a note at the root.
+  - `relative`: a target is a path from the linking note's folder, as Obsidian writes links with "Relative path to file".
+
+  Obsidian's "New link format" setting only decides how Obsidian _writes_ new links; it reads every link the same way, as `shortest` does. Keep `shortest` unless all links in your notes are full paths (`absolute`) or relative paths (`relative`). Under every setting, a target starting with `./` or `../` is a path from the linking note's folder.
+
 - `prettyLinks`: If `true` (default), simplifies links by removing folder paths, making them more user friendly (e.g. `folder/deeply/nested/note` becomes `note`).
 - `openLinksInNewTab`: If `true`, configures external links to open in a new tab. Defaults to `false`.
 - `lazyLoad`: If `true`, adds lazy loading to resource elements (`img`, `video`, etc.) to improve page load performance. Defaults to `false`.

@@ -20,7 +20,17 @@
     "required": ["configuration", "plugins"],
     "properties": {
       "configuration": {
-        "required": ["pageTitle", "enableSPA", "locale", "theme"]
+        "required": ["pageTitle", "enableSPA", "locale", "theme"],
+        "properties": {
+          "theme": {
+            "required": ["fontOrigin", "cdnCaching", "typography", "colors"],
+            "properties": {
+              "colors": {
+                "required": ["lightMode", "darkMode"]
+              }
+            }
+          }
+        }
       },
       "plugins": {
         "items": {
@@ -85,7 +95,6 @@
         },
         "theme": {
           "type": "object",
-          "required": ["fontOrigin", "cdnCaching", "typography", "colors"],
           "additionalProperties": false,
           "properties": {
             "fontOrigin": {
@@ -101,23 +110,26 @@
               "type": "object",
               "additionalProperties": false,
               "properties": {
+                "title": {
+                  "description": "Font for the site title (default: the header font)",
+                  "$ref": "#/$defs/font"
+                },
                 "header": {
-                  "type": "string",
-                  "description": "Font family for headers"
+                  "description": "Font for headers",
+                  "$ref": "#/$defs/font"
                 },
                 "body": {
-                  "type": "string",
-                  "description": "Font family for body text"
+                  "description": "Font for body text",
+                  "$ref": "#/$defs/font"
                 },
                 "code": {
-                  "type": "string",
-                  "description": "Font family for code"
+                  "description": "Font for code",
+                  "$ref": "#/$defs/font"
                 }
               }
             },
             "colors": {
               "type": "object",
-              "required": ["lightMode", "darkMode"],
               "additionalProperties": false,
               "properties": {
                 "lightMode": {
@@ -404,6 +416,80 @@
               }
             }
           ]
+        },
+        "fonts": {
+          "description": "Built-in font loading (formerly the quartz-fonts plugin): Google Fonts, self-hosted or local, and per-heading fonts.",
+          "oneOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "enabled": {
+                  "type": "boolean",
+                  "description": "Set to false to turn this built-in off (e.g. to replace it with a plugin)."
+                },
+                "order": {
+                  "type": "number",
+                  "description": "Position among plugins of the same category (same scale as plugin `order`)."
+                },
+                "fontOrigin": {
+                  "enum": ["googleFonts", "selfHosted", "local"],
+                  "description": "Where fonts load from: Google Fonts (default), downloaded at build time and served from the site (selfHosted), or not loaded at all (local)."
+                },
+                "title": {
+                  "description": "Overrides theme.typography.title",
+                  "$ref": "#/$defs/font"
+                },
+                "header": {
+                  "description": "Overrides theme.typography.header",
+                  "$ref": "#/$defs/font"
+                },
+                "body": {
+                  "description": "Overrides theme.typography.body",
+                  "$ref": "#/$defs/font"
+                },
+                "code": {
+                  "description": "Overrides theme.typography.code",
+                  "$ref": "#/$defs/font"
+                },
+                "interface": {
+                  "description": "Font for interface elements (Obsidian's --font-interface)",
+                  "$ref": "#/$defs/font"
+                },
+                "h1": {
+                  "description": "Font for h1 headings (default: the header font)",
+                  "$ref": "#/$defs/font"
+                },
+                "h2": {
+                  "description": "Font for h2 headings (default: the header font)",
+                  "$ref": "#/$defs/font"
+                },
+                "h3": {
+                  "description": "Font for h3 headings (default: the header font)",
+                  "$ref": "#/$defs/font"
+                },
+                "h4": {
+                  "description": "Font for h4 headings (default: the header font)",
+                  "$ref": "#/$defs/font"
+                },
+                "h5": {
+                  "description": "Font for h5 headings (default: the header font)",
+                  "$ref": "#/$defs/font"
+                },
+                "h6": {
+                  "description": "Font for h6 headings (default: the header font)",
+                  "$ref": "#/$defs/font"
+                },
+                "useThemeFonts": {
+                  "type": "boolean",
+                  "description": "Use the fonts of a theme plugin such as @quartz-themes/core. Default true."
+                }
+              }
+            }
+          ]
         }
       }
     },
@@ -673,6 +759,38 @@
           "description": "Layout configuration by page type"
         }
       }
+    }
+  },
+  "$defs": {
+    "font": {
+      "oneOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["name"],
+          "properties": {
+            "name": {
+              "type": "string",
+              "description": "Font family (any Google Font)"
+            },
+            "weights": {
+              "type": "array",
+              "items": {
+                "type": "number"
+              },
+              "description": "Font weights to load"
+            },
+            "includeItalic": {
+              "type": "boolean",
+              "description": "Also load the italic styles"
+            }
+          }
+        }
+      ],
+      "description": "A font name (any Google Font), or { name, weights, includeItalic }"
     }
   }
 }
