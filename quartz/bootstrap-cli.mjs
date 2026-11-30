@@ -335,6 +335,17 @@ yargs(hideBin(process.argv))
     },
   )
   .showHelpOnFail(true)
+  .fail((msg, err, y) => {
+    // A mistake in quartz.config.yaml (an `extends` error names the file and the key): the
+    // message says what to fix, so print it without the usage text, which is about arguments.
+    if (err?.name === "ConfigExtendsError") {
+      console.error(`✗ ${err.message}`)
+      process.exit(1)
+    }
+    y.showHelp()
+    console.error(err ?? msg)
+    process.exit(1)
+  })
   .help()
   .strict()
   .demandCommand().argv

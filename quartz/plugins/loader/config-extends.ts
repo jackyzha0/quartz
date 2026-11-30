@@ -342,6 +342,32 @@ export function resolveTarget(target: string, from: string, quartzRoot: string):
   return resolved
 }
 
+/**
+ * Keys starting with `$` are reserved in every file of an `extends` chain (the top-level
+ * `$schema` aside), at any depth: they are kept free for merge operators, such as appending
+ * to a list instead of replacing it, so adding those later changes no existing config.
+ */
+export const RESERVED_KEY_PREFIX = "$"
+
+function assertNoReservedKeys(data: PlainObject, file: string) {
+  const visit = (value: unknown, at: string[]) => {
+    if (Array.isArray(value)) {
+      value.forEach((item, i) => visit(item, [...at, String(i)]))
+      return
+    }
+    if (!isPlainObject(value)) return
+    for (const [key, child] of Object.entries(value)) {
+      if (key.startsWith(RESERVED_KEY_PREFIX) && !(at.length === 0 && key === "$schema")) {
+        throw new ConfigExtendsError(
+          `${file}: "${[...at, key].join(".")}" — keys starting with "${RESERVED_KEY_PREFIX}" are reserved in configs that use "extends"`,
+        )
+      }
+      visit(child, [...at, key])
+    }
+  }
+  visit(data, [])
+}
+
 interface ConfigLayer {
   /** Resolved path or URL ("" for the config being resolved). */
   file: string
@@ -443,6 +469,7 @@ async function extendsLayers(
       await visit(parsed, targetFile, here)
     }
     const { extends: _drop, ...own } = node
+    assertNoReservedKeys(own, nodeFile)
     layers.push({ file: chain.length === 0 ? "" : self, data: own })
     applied.add(self)
   }

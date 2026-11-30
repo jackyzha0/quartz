@@ -379,6 +379,70 @@ describe("resolveExtends", () => {
     )
   })
 
+  describe("keys starting with $ are reserved", () => {
+    const own = path.join(root, "quartz.config.yaml")
+    const opts = { quartzRoot: root, readFile }
+
+    test("in the extending file, at any depth", async () => {
+      for (const [data, where] of [
+        [
+          { configuration: { ignorePatterns: { $append: ["drafts"] } } },
+          "configuration.ignorePatterns.$append",
+        ],
+        [{ configuration: { $pageTitle: "x" } }, "configuration.$pageTitle"],
+        [
+          { layout: { byPageType: { folder: { $exclude: [] } } } },
+          "layout.byPageType.folder.$exclude",
+        ],
+        [
+          { plugins: [{ source: "@quartz-community/explorer", options: { $merge: {} } }] },
+          "plugins.0.options.$merge",
+        ],
+        [
+          { plugins: [{ source: "@quartz-community/explorer", $remove: true }] },
+          "plugins.0.$remove",
+        ],
+        [{ $plugins: [] }, "$plugins"],
+      ] as const) {
+        await assert.rejects(
+          () => resolveExtends({ extends: "default", ...data }, own, opts),
+          {
+            name: "ConfigExtendsError",
+            message: `${own}: "${where}" — keys starting with "$" are reserved in configs that use "extends"`,
+          },
+          where,
+        )
+      }
+    })
+
+    test("in a base the config extends", async () => {
+      put("preset.yaml", { extends: "default", configuration: { $x: 1 } })
+      await assert.rejects(
+        () => resolveExtends({ extends: "./preset.yaml" }, own, opts),
+        /preset\.yaml: "configuration\.\$x" — keys starting with "\$" are reserved/,
+      )
+    })
+
+    test("the top-level $schema is allowed, and $ inside values is fine", async () => {
+      const merged = await resolveExtends(
+        {
+          $schema: "./quartz/plugins/quartz-plugins.schema.json",
+          extends: "default",
+          configuration: { pageTitle: "$5 tips", ignorePatterns: ["$tmp"] },
+        },
+        own,
+        opts,
+      )
+      assert.strictEqual(merged.configuration.pageTitle, "$5 tips")
+      assert.deepStrictEqual(merged.configuration.ignorePatterns, ["$tmp"])
+    })
+
+    test("a config without extends is not checked", async () => {
+      const data = { configuration: { pageTitle: "x", $custom: 1 }, plugins: [] }
+      assert.strictEqual(await resolveExtends(data, own, opts), data as never)
+    })
+  })
+
   test("a base that is not a configuration object is an error", async () => {
     files[path.join(root, "list.yaml")] = "- source: explorer\n- source: graph\n"
     const file = path.join(root, "list.yaml")
