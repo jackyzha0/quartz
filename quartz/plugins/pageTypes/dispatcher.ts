@@ -222,6 +222,7 @@ export async function generateVirtualPages(
         relativePath: vpRelativePath,
         frontmatter: { title: vp.title, tags: [] },
         ...vp.data,
+        syntheticPage: !fileBacked,
       })
       if (fileBacked) {
         // A page that stands for a file is published on the same terms as a note: the site's
@@ -558,6 +559,8 @@ export const PageTypeDispatcher: QuartzEmitterPlugin<Partial<DispatcherOptions>>
 
 declare module "vfile" {
   interface DataMap {
+    /** Whether the dispatcher generated this page without a backing source file. */
+    syntheticPage: boolean
     /**
      * On a page that stands for a file (`.base`, `.canvas`, …): the published pages that link to
      * or embed it. Set before the site's filters see the page, e.g. so explicit-publish can publish

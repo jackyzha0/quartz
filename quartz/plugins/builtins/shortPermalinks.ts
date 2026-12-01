@@ -47,7 +47,7 @@ export function shortPermalinkHash(sourcePath: string, length = 8): string {
     throw new Error(`Short permalink hashLength must be between 1 and ${MAX_BASE62_SHA256_LENGTH}`)
   }
 
-  const digest = createHash("sha256").update(sourcePath).digest("hex")
+  const digest = createHash("sha256").update(sourcePath.normalize("NFC")).digest("hex")
   let value = BigInt(`0x${digest}`)
   let encoded = ""
   do {
@@ -184,10 +184,13 @@ function pageFromContent(content: ProcessedContent): ShortPermalinkPage | undefi
   const slug = data.slug
   if (typeof slug !== "string" || slug.length === 0) return undefined
 
-  const sourcePath =
+  const fileSourcePath =
     typeof data.relativePath === "string" && data.relativePath.length > 0
       ? data.relativePath.replace(/\\/g, "/").replace(/^\/+/, "")
       : slug
+  // The dispatcher assigns generated pages a placeholder relativePath. Keep their route
+  // identity separate from every real source path (which cannot contain a NUL).
+  const sourcePath = data.syntheticPage ? `\0virtual:${slug}` : fileSourcePath
   const frontmatter = data.frontmatter as Record<string, unknown> | undefined
   const title = typeof frontmatter?.title === "string" ? frontmatter.title : slug
   return { slug, sourcePath, title, unlisted: data.unlisted === true }

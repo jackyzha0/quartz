@@ -12,7 +12,7 @@ enabled: false
 required: false
 ---
 
-ShortPermalinks is an opt-in [[built-in processing|built-in emitter]] that creates a short URL for every published page. It hashes the page's source path with SHA-256 and writes a static redirect such as `/s/4GFU84zQ`. The link stays the same across builds and content edits; moving or renaming the source file changes it.
+ShortPermalinks is an opt-in [[built-in processing|built-in emitter]] that creates a short URL for every published page. It hashes the page's Unicode-normalized source path with SHA-256 and writes a static redirect such as `/s/4GFU84zQ`. The link stays the same across builds and content edits; moving or renaming the source file changes it. Generated pages without a source file (such as folder indexes) get separate IDs based on their routes.
 
 This is useful when non-ASCII page names become long after percent encoding, or when a compact URL is easier to share. Redirects use a canonical link, an immediate meta refresh and a JavaScript fallback. The generated pages need no server-side redirect support.
 

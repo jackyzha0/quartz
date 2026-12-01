@@ -6,7 +6,8 @@ import { afterEach, describe, test } from "node:test"
 import type { BuildCtx } from "../../util/ctx"
 import { type FilePath, type FullSlug, joinSegments } from "../../util/path"
 import type { StaticResources } from "../../util/resources"
-import { removeStalePageOutput } from "../pageTypes/dispatcher"
+import { generateVirtualPages, removeStalePageOutput } from "../pageTypes/dispatcher"
+import type { QuartzPageTypePluginInstance } from "../types"
 import { defaultProcessedContent, type ProcessedContent } from "../vfile"
 import { ShortPermalinks, shortPermalinkHash } from "./shortPermalinks"
 
@@ -43,9 +44,10 @@ async function context(enableAliases = false): Promise<BuildCtx> {
   outputs.push(output)
   return {
     argv: { output },
+    virtualPages: [],
     cfg: {
       configuration: { locale: "en-US" },
-      plugins: { emitters: enableAliases ? [{ name: "AliasRedirects" }] : [] },
+      plugins: { emitters: enableAliases ? [{ name: "AliasRedirects" }] : [], filters: [] },
     },
   } as unknown as BuildCtx
 }
@@ -80,6 +82,13 @@ describe("shortPermalinkHash", () => {
     assert.strictEqual(first, shortPermalinkHash("2024/week/C言語.md", 12))
     assert.notStrictEqual(first, shortPermalinkHash("2024/week/other.md", 12))
     assert.match(first, /^[0-9A-Za-z]{12}$/)
+  })
+
+  test("hashes canonically equivalent Japanese source paths identically", () => {
+    const composed = "notes/が.md"
+    const decomposed = composed.normalize("NFD")
+    assert.notStrictEqual(composed, decomposed)
+    assert.strictEqual(shortPermalinkHash(composed), shortPermalinkHash(decomposed))
   })
 
   test("rejects hash lengths outside the SHA-256 base62 range", () => {
@@ -128,6 +137,61 @@ describe("ShortPermalinks", () => {
     const html = await fs.readFile(changedFiles[0], "utf8")
     assert.match(html, /href="\.\.\/custom-address"/)
   })
+
+  for (const onCollision of ["disambiguation-page", "skip"] as const) {
+    test(`keeps the real index note's short link when a synthetic index appears (${onCollision})`, async () => {
+      const ctx = await context()
+      const plugin = ShortPermalinks({ onCollision, hashLength: 43 })
+      const resources = {} as StaticResources
+      const sibling = page("notes/sibling", "notes/sibling.md")
+      await emittedFiles(
+        await plugin.emit(ctx, [page("notes/index", "notes/index.md"), sibling], resources),
+      )
+
+      const content = [page("custom", "notes/index.md"), sibling]
+      const pageType: QuartzPageTypePluginInstance = {
+        name: "folder",
+        layout: "content",
+        match: () => false,
+        body: () => () => null,
+        generate: () => [{ slug: "notes/index" as FullSlug, title: "Notes", data: {} }],
+      }
+      const filePageType: QuartzPageTypePluginInstance = {
+        ...pageType,
+        name: "canvas",
+        fileExtensions: [".canvas"],
+        generate: () => [
+          {
+            slug: "board.canvas" as FullSlug,
+            title: "Board",
+            data: { relativePath: "board.canvas" as FilePath },
+          },
+        ],
+      }
+      await generateVirtualPages([pageType, filePageType], content, ctx, { head: () => null }, {})
+      const rebuilt = [...content, ...ctx.virtualPages]
+      const outputFor = (sourcePath: string) =>
+        joinSegments(ctx.argv.output, "s", `${shortPermalinkHash(sourcePath, 43)}.html`)
+      await emittedFiles(await plugin.partialEmit!(ctx, rebuilt, resources, []))
+      assert.match(await fs.readFile(outputFor("notes/index.md"), "utf8"), /url=\.\.\/custom/)
+      assert.match(await fs.readFile(outputFor("board.canvas"), "utf8"), /url=\.\.\/board\.canvas/)
+
+      const clean = await context()
+      const files = await emittedFiles(
+        await ShortPermalinks({ onCollision, hashLength: 43 }).emit(clean, rebuilt, resources),
+      )
+      assert.strictEqual(files.length, 4)
+      assert.match(
+        await fs.readFile(
+          path.join(clean.argv.output, "s", path.basename(outputFor("notes/index.md"))),
+          "utf8",
+        ),
+        /url=\.\.\/custom/,
+      )
+      const redirects = await Promise.all(files.map((file) => fs.readFile(file, "utf8")))
+      assert.ok(redirects.some((html) => html.includes('content="0; url=../notes/"')))
+    })
+  }
 
   test("emits a disambiguation page for deterministic hash collisions", async () => {
     const ctx = await context()
