@@ -18,7 +18,7 @@ npx quartz plugin add <github-url>
 <!-- Add community plugins here as they become available -->
 <!-- Format: - **[Plugin Name](link)** — Brief description -->
 
-_No community plugins listed yet. Be the first to share yours!_
+- **[Sortable Tables](https://github.com/mjspeck/quartz-sortable-tables)** — Click a Markdown table header to sort its rows by that column.
 
 ## Tools & Integrations
 
