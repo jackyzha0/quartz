@@ -105,6 +105,24 @@ describe("plugin index", () => {
     fs.rmSync(root, { recursive: true, force: true })
   })
 
+  test("npm plugins pinned in quartz.lock.json are read from .quartz/plugins/@scope/name", () => {
+    const pluginsDir = fs.mkdtempSync(path.join(os.tmpdir(), "quartz-plugin-index-pinned-"))
+    const dist = path.join(pluginsDir, "@me", "widget", "dist")
+    fs.mkdirSync(dist, { recursive: true })
+    fs.writeFileSync(
+      path.join(dist, "index.d.ts"),
+      `import { QuartzComponent } from '@quartz-community/types';\ndeclare const Widget: () => QuartzComponent;\nexport { Widget };\n`,
+    )
+    // also listed by the config as an npm package: read once, from the directory
+    const entries = collectPluginExports({ pluginsDir, npmPackages: ["@me/widget"] })
+    assert.deepStrictEqual([...entries.keys()], ["me__widget"])
+    const entry = entries.get("me__widget")!
+    assert.strictEqual(entry.importPath, "./@me/widget")
+    assert.strictEqual(entry.registryKey, "@me/widget")
+    assert.ok(entry.overridable.includes("Widget"))
+    fs.rmSync(pluginsDir, { recursive: true, force: true })
+  })
+
   test("npm plugins register under their package name", () => {
     const source = renderPluginIndex(
       new Map([

@@ -10,7 +10,7 @@ import { parseMarkdown } from "./processors/parse"
 import { filterContent } from "./processors/filter"
 import { emitContent } from "./processors/emit"
 import cfg from "../quartz"
-import { FilePath, joinSegments, slugifyFilePath } from "./util/path"
+import { FilePath, FullSlug, joinSegments, slugifyFilePath } from "./util/path"
 import { detectSlugCollisions, formatCollisionWarning } from "./util/slugCollisions"
 import chokidar from "chokidar"
 import { ProcessedContent } from "./plugins/vfile"
@@ -26,44 +26,86 @@ import { minimatch } from "minimatch"
 import { formatLayoutReport, getLayoutReport } from "./plugins/loader/layoutReport"
 import { getBuiltinPlan } from "./plugins/loader/config-loader"
 import { prepareContentIndex } from "./plugins/builtins/contentIndex"
-import { printDiagnosticsSummary, warn } from "./util/diagnostics"
+import { filteredBy, printDiagnosticsSummary, warn } from "./util/diagnostics"
+import { LinksInstance, removedPages } from "./plugins/builtins/links"
 import { collectPermalinks } from "./util/permalinks"
-import { readFrontmatterData } from "./plugins/builtins/frontmatter"
-import { ChangeRecord, clearChangeRecord } from "./util/incremental"
+import { collectAliases } from "./util/aliases"
+import { aliasSlugsOf, readFrontmatterData } from "./plugins/builtins/frontmatter"
+import {
+  ChangeRecord,
+  addressesKey,
+  clearChangeRecord,
+  filesAfterChanges,
+  markAllMarkdownChanged,
+} from "./util/incremental"
 import { diffContentFiles, pollingEnabled } from "./util/contentWatcher"
 
 /**
  * Every page's address: permalinks (frontmatter `permalink`, read up front so links can resolve
  * to them) and the slugified paths of all files. A permalinked note's file path stays in
- * `allSlugs`: it becomes a redirect to the permalink.
+ * `allSlugs`: it becomes a redirect to the permalink. Frontmatter `aliases` are read up front
+ * too (`ctx.aliases`), so links that only an alias matches go to the page (util/aliases.ts).
  */
 function updateSlugs(ctx: BuildCtx, allFiles: string[]): void {
   const frontmatter = ctx.cfg.configuration.frontmatter
   const enabled =
     frontmatter !== false && (typeof frontmatter !== "object" || frontmatter.enabled !== false)
   const options = typeof frontmatter === "object" ? frontmatter : {}
+  const markdown = allFiles.filter((fp) => fp.endsWith(".md"))
+  // frontmatter of the files that may set a permalink or aliases, read once
+  const data = new Map<string, Record<string, unknown>>()
+  if (enabled) {
+    for (const fp of markdown) {
+      let source: Buffer
+      try {
+        source = fs.readFileSync(path.join(ctx.argv.directory, fp))
+      } catch {
+        continue // an unreadable file is reported when the file is parsed
+      }
+      if (!source.includes("permalink") && !source.includes("alias")) continue
+      try {
+        data.set(fp, readFrontmatterData(source, options))
+      } catch {
+        // reported when the file is parsed
+      }
+    }
+  }
   ctx.permalinks = enabled
     ? collectPermalinks({
-        files: allFiles.filter((fp) => fp.endsWith(".md")),
-        permalinkOf: (fp) => {
-          let source: Buffer
-          try {
-            source = fs.readFileSync(path.join(ctx.argv.directory, fp))
-          } catch {
-            return undefined // an unreadable file is reported when the file is parsed
-          }
-          if (!source.includes("permalink")) return undefined
-          try {
-            return readFrontmatterData(source, options).permalink
-          } catch {
-            return undefined // reported when the file is parsed
-          }
-        },
+        files: markdown,
+        permalinkOf: (fp) => data.get(fp)?.permalink,
         warn: (message) => warn({ area: "permalinks", message }),
       })
     : {}
+  ctx.aliases = enabled
+    ? collectAliases({
+        files: allFiles,
+        aliasesOf: (fp) => {
+          const fm = data.get(fp)
+          return fm ? aliasSlugsOf(fm) : []
+        },
+        permalinks: ctx.permalinks,
+      })
+    : {}
   const pathSlugs = allFiles.map((fp) => slugifyFilePath(fp as FilePath))
-  ctx.allSlugs = [...new Set([...pathSlugs, ...Object.values(ctx.permalinks)])]
+  ctx.allSlugs = [
+    ...new Set([...pathSlugs, ...Object.values(ctx.permalinks), ...Object.keys(ctx.aliases)]),
+  ] as FullSlug[]
+}
+
+/**
+ * Record the pages the filters removed, so PageTypeDispatcher marks links to them as broken
+ * (built-in links, crawl-links#7) once it knows which folder and tag pages are generated.
+ */
+function markRemovedLinks(
+  ctx: BuildCtx,
+  all: ProcessedContent[],
+  published: ProcessedContent[],
+): void {
+  const links = ctx.cfg.plugins.transformers.find((t) => t.name === "Links") as
+    LinksInstance | undefined
+  // also when nothing was removed: in watch mode, marks from the last build may need undoing
+  ctx.removedPages = links?.marksBrokenLinks ? removedPages(all, published, filteredBy) : undefined
 }
 
 function reportSlugCollisions(content: ProcessedContent[]): void {
@@ -161,6 +203,7 @@ async function buildQuartz(argv: Argv, mut: Mutex, clientRefresh: () => void) {
   const parsedFiles = await parseMarkdown(ctx, filePaths)
   reportSlugCollisions(parsedFiles)
   const filteredContent = filterContent(ctx, parsedFiles)
+  markRemovedLinks(ctx, parsedFiles, filteredContent)
 
   await emitContent(ctx, filteredContent)
   console.log(
@@ -352,6 +395,15 @@ async function rebuild(changes: ChangeEvent[], clientRefresh: () => void, buildD
       changesSinceLastBuild[change.path] = change.type
     }
 
+    // Read permalinks and aliases before parsing, so the changed files get their new addresses
+    // (#2740). When an address moved, every page is parsed again: links resolve when parsed.
+    const addressesBefore = addressesKey(ctx.permalinks, ctx.aliases)
+    ctx.allFiles = filesAfterChanges(contentMap.keys(), changesSinceLastBuild)
+    updateSlugs(ctx, ctx.allFiles)
+    if (addressesKey(ctx.permalinks, ctx.aliases) !== addressesBefore) {
+      markAllMarkdownChanged(ctx.allFiles, changesSinceLastBuild)
+    }
+
     const staticResources = getStaticResourcesFromPlugins(ctx)
     const pathsToParse: FilePath[] = []
     for (const [fp, type] of Object.entries(changesSinceLastBuild)) {
@@ -361,12 +413,17 @@ async function rebuild(changes: ChangeEvent[], clientRefresh: () => void, buildD
     }
 
     const parsed = await parseMarkdown(ctx, pathsToParse)
+    // addresses pages had before this rebuild, whose output may be stale now
+    const previousSlugs = new Set<FullSlug>()
     for (const content of parsed) {
       const relPath = content[1].data.relativePath
       if (!relPath) {
         console.warn(`Skipping file with no relativePath: ${content[1].path}`)
         continue
       }
+      const previous = contentMap.get(relPath)
+      const previousSlug = previous?.type === "markdown" ? previous.content[1].data.slug : undefined
+      if (previousSlug && previousSlug !== content[1].data.slug) previousSlugs.add(previousSlug)
       contentMap.set(relPath, {
         type: "markdown",
         content,
@@ -412,12 +469,20 @@ async function rebuild(changes: ChangeEvent[], clientRefresh: () => void, buildD
     // update allFiles and then allSlugs with the consistent view of content map
     ctx.allFiles = Array.from(contentMap.keys())
     updateSlugs(ctx, ctx.allFiles)
+    // a page that moved (a new permalink): remove its old output, unless something is published
+    // there now (a page, or the redirect from a permalinked note's file path or an alias)
+    for (const slug of previousSlugs) {
+      if (!ctx.allSlugs.includes(slug)) {
+        await rm(joinSegments(argv.output, `${slug}.html`), { force: true })
+      }
+    }
 
     const markdownContent = Array.from(contentMap.values())
       .filter((file) => file.type === "markdown")
       .map((file) => file.content)
     reportSlugCollisions(markdownContent)
     let processedFiles = filterContent(ctx, markdownContent)
+    markRemovedLinks(ctx, markdownContent, processedFiles)
 
     let emittedFiles = 0
 

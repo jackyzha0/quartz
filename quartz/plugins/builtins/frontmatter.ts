@@ -1,6 +1,6 @@
 import matter from "gray-matter"
 import remarkFrontmatter from "remark-frontmatter"
-import yaml from "js-yaml"
+import { CORE_SCHEMA, loadAll } from "js-yaml"
 import toml from "toml"
 import { QuartzTransformerPlugin } from "../types"
 import { QuartzPluginData } from "../vfile"
@@ -58,6 +58,12 @@ function getAliasSlugs(aliases: string[]): FullSlug[] {
   })
 }
 
+/** Slugs of the `aliases` (or `alias`) in raw frontmatter, as {@link normalizeFrontmatter} reads them. */
+export function aliasSlugsOf(data: Record<string, unknown>): FullSlug[] {
+  const aliases = coerceToArray(coalesceAliases(data, ["aliases", "alias"]))
+  return aliases ? getAliasSlugs(aliases) : []
+}
+
 /** `[[Some Note#Heading]]` target → `some-note#heading` (same slugging as wikilinks). */
 export function slugifyWikilinkTarget(target: string): string {
   const [rawPath, anchor] = splitAnchor(target)
@@ -67,7 +73,76 @@ export function slugifyWikilinkTarget(target: string): string {
 }
 
 const WIKILINK_PATTERN = /\[\[([^\]|]+)(?:\|[^\]]+)?\]\]/g
-const MDLINK_PATTERN = /\[(?:[^\]]*)\]\(([^)]+)\)/g
+/** The start of a Markdown link: `[text](`; the destination is parsed by markdownLinkTarget. */
+const MDLINK_START = /\[(?:[^\]]*)\]\(/g
+
+const ASCII_PUNCTUATION = /[!-/:-@[-`{-~]/
+const isSpace = (c: string | undefined) => c === " " || c === "\t" || c === "\n" || c === "\r"
+/** CommonMark backslash escapes: `\(` → `(` (only before ASCII punctuation). */
+const unescapeLink = (s: string) => s.replace(/\\([!-/:-@[-`{-~])/g, "$1")
+
+/**
+ * The destination of the Markdown link whose `(` ends at `start` in `s`, as CommonMark reads
+ * it: `<…>` (may hold spaces and parentheses) or a plain destination (ends at a space or an
+ * unbalanced `)`), then an optional title in `"…"`, `'…'` or `(…)`. A plain destination
+ * with spaces that isn't followed by a title (`[x](./My Note.md)`, which Obsidian accepts)
+ * runs to the closing `)`. Returns undefined when there is no closing `)`.
+ */
+export function markdownLinkTarget(s: string, start: number): string | undefined {
+  let i = start
+  while (isSpace(s[i])) i++
+  const destStart = i
+  let dest: string
+  if (s[i] === "<") {
+    let j = i + 1
+    while (j < s.length && s[j] !== ">" && s[j] !== "<" && s[j] !== "\n") {
+      j += s[j] === "\\" && ASCII_PUNCTUATION.test(s[j + 1] ?? "") ? 2 : 1
+    }
+    if (s[j] !== ">") return undefined
+    dest = unescapeLink(s.slice(i + 1, j))
+    i = j + 1
+  } else {
+    let depth = 0
+    while (i < s.length) {
+      const c = s[i]
+      if (c === "\\" && ASCII_PUNCTUATION.test(s[i + 1] ?? "")) {
+        i += 2
+        continue
+      }
+      if (isSpace(c)) break
+      if (c === "(") depth++
+      else if (c === ")") {
+        if (depth === 0) break
+        depth--
+      }
+      i++
+    }
+    dest = unescapeLink(s.slice(destStart, i))
+  }
+  while (isSpace(s[i])) i++
+  if (s[i] === ")") return dest
+  const close = s[i] === '"' ? '"' : s[i] === "'" ? "'" : s[i] === "(" ? ")" : undefined
+  if (close) {
+    let j = i + 1
+    while (j < s.length && s[j] !== close) {
+      j += s[j] === "\\" && ASCII_PUNCTUATION.test(s[j + 1] ?? "") ? 2 : 1
+    }
+    let k = j + 1
+    while (isSpace(s[k])) k++
+    if (j < s.length && s[k] === ")") return dest
+  }
+  if (s[destStart] === "<") return undefined
+  // lenient: a plain destination with spaces, up to the `)` that closes the link
+  let depth = 0
+  for (let j = destStart; j < s.length; j++) {
+    if (s[j] === "(") depth++
+    else if (s[j] === ")") {
+      if (depth === 0) return unescapeLink(s.slice(destStart, j).trim())
+      depth--
+    }
+  }
+  return undefined
+}
 
 /** All link targets (wikilinks and Markdown links) inside a frontmatter value, recursively. */
 export function extractLinksFromValue(value: unknown): string[] {
@@ -75,7 +150,12 @@ export function extractLinksFromValue(value: unknown): string[] {
     const links: string[] = []
     for (const match of value.matchAll(WIKILINK_PATTERN))
       links.push(slugifyWikilinkTarget(match[1]!))
-    for (const match of value.matchAll(MDLINK_PATTERN)) links.push(match[1]!)
+    for (const match of value.matchAll(MDLINK_START)) {
+      // `[x](<./My Note.md> "title")`: angle-bracket destinations (which Obsidian writes for
+      // paths with spaces), balanced parentheses and titles, as CommonMark reads them
+      const dest = markdownLinkTarget(value, match.index! + match[0].length)
+      if (dest) links.push(dest)
+    }
     return links
   }
   if (Array.isArray(value)) return value.flatMap((item) => extractLinksFromValue(item))
@@ -141,6 +221,17 @@ const refuseJavaScript = (): never => {
   )
 }
 
+/**
+ * YAML frontmatter as properties. YAML 1.2's core schema, as Obsidian reads properties: `true`,
+ * `null`, `~` and numbers resolve, dates stay strings. A block without a document (empty, or only
+ * comments) holds no properties.
+ */
+function loadYaml(source: string): object {
+  const docs = loadAll(source, { schema: CORE_SCHEMA })
+  if (docs.length > 1)
+    throw new Error("expected a single document in the frontmatter, but found more")
+  return (docs[0] ?? {}) as object
+}
 /** Parse a file's frontmatter with the configured delimiters and language (`{}` when it has none). */
 export function readFrontmatterData(
   source: Buffer | string,
@@ -158,7 +249,7 @@ export function readFrontmatterData(
       delimiters: options.delimiters ?? frontmatterDefaults.delimiters,
       language,
       engines: {
-        yaml: (s) => yaml.load(s, { schema: yaml.JSON_SCHEMA }) as object,
+        yaml: loadYaml,
         toml: (s) => toml.parse(s) as object,
         javascript: refuseJavaScript,
         js: refuseJavaScript,

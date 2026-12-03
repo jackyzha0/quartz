@@ -13,6 +13,8 @@ export interface Argv {
   port: number
   wsPort: number
   remoteDevHost?: string
+  /** `--serve`: the path the dev server serves the site under ("" or e.g. "/docs"). */
+  baseDir?: string
   concurrency?: number
 }
 
@@ -40,6 +42,11 @@ export interface BuildCtx {
    * (Obsidian Publish semantics, see util/permalinks.ts). Plain data, so it reaches worker threads.
    */
   permalinks?: Record<string, FullSlug>
+  /**
+   * Frontmatter aliases: alias slug → the slug of the page that has it (util/aliases.ts).
+   * Plain data, so it reaches worker threads.
+   */
+  aliases?: Record<string, FullSlug>
   trie?: FileTrieNode<BuildTimeTrieData>
   incremental: boolean
   /**
@@ -49,6 +56,12 @@ export interface BuildCtx {
    * `.base` / `.canvas` pages).
    */
   virtualPages: ProcessedContent[]
+  /**
+   * Pages the filters removed (and their aliases) → the filter, set after filtering when the
+   * Links transformer marks broken links. PageTypeDispatcher marks links to them, and to folder
+   * and tag pages no page type generated, once the virtual pages exist (markUnpublishedLinks).
+   */
+  removedPages?: ReadonlyMap<string, string>
   /** Content-hashed asset filenames, populated by ComponentResources emitter */
   hashedResourceNames?: HashedResourceNames
   /** Maps CSS content strings to their emitted hashed filenames. Populated by ComponentResources. */
@@ -89,7 +102,9 @@ export type WorkerSerializableBuildCtx = Omit<BuildCtx, "cfg" | "trie">
 
 /** The plain-data fields of {@link BuildCtx} that worker threads need, each one required. */
 type WorkerCtxFields = {
-  [K in "buildId" | "argv" | "allSlugs" | "allFiles" | "permalinks" | "incremental"]-?: BuildCtx[K]
+  [
+    K in "buildId" | "argv" | "allSlugs" | "allFiles" | "permalinks" | "aliases" | "incremental"
+  ]-?: BuildCtx[K]
 }
 
 /**
@@ -105,6 +120,7 @@ export function workerCtx(ctx: BuildCtx): WorkerSerializableBuildCtx {
     allSlugs: ctx.allSlugs,
     allFiles: ctx.allFiles,
     permalinks: ctx.permalinks ?? {},
+    aliases: ctx.aliases ?? {},
     incremental: ctx.incremental,
   }
   return { ...fields, virtualPages: [] }

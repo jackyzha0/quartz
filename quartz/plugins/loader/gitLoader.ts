@@ -9,6 +9,8 @@ import {
   npm,
 } from "../../cli/subprocess.js"
 import { writePluginIndex } from "../../cli/plugin-index.js"
+import { listPluginDirNames } from "../../cli/npm-plugins.js"
+import { currentLockfilePath } from "../../cli/lockfile-path.js"
 import git from "isomorphic-git"
 import http from "isomorphic-git/http/node"
 import { styleText } from "util"
@@ -46,7 +48,6 @@ export interface GitPluginSpec {
 export type PluginInstallSource = string | GitPluginSpec
 
 const PLUGINS_CACHE_DIR = path.join(process.cwd(), ".quartz", "plugins")
-const LOCKFILE_PATH = path.join(process.cwd(), "quartz.lock.json")
 const GIT_TIMEOUT_MS = 300_000
 
 /**
@@ -55,7 +56,7 @@ const GIT_TIMEOUT_MS = 300_000
  */
 export function readLockedCommit(
   spec: Pick<GitPluginSpec, "name" | "repo" | "subdir">,
-  lockfilePath: string = LOCKFILE_PATH,
+  lockfilePath: string = currentLockfilePath(),
 ): string | undefined {
   try {
     const lock = JSON.parse(fs.readFileSync(lockfilePath, "utf-8"))
@@ -366,12 +367,8 @@ function needsBuild(pluginDir: string): boolean {
 function findPluginByPackageName(packageName: string): string | null {
   if (!fs.existsSync(PLUGINS_CACHE_DIR)) return null
 
-  const plugins = fs.readdirSync(PLUGINS_CACHE_DIR).filter((entry) => {
-    const entryPath = path.join(PLUGINS_CACHE_DIR, entry)
-    return fs.statSync(entryPath).isDirectory()
-  })
-
-  for (const pluginDirName of plugins) {
+  // `name` for Git and local plugins, `@scope/name` for pinned npm plugins
+  for (const pluginDirName of listPluginDirNames(PLUGINS_CACHE_DIR)) {
     const pkgPath = path.join(PLUGINS_CACHE_DIR, pluginDirName, "package.json")
     if (!fs.existsSync(pkgPath)) continue
     try {
@@ -406,7 +403,12 @@ export function linkPeerDependencies(pluginDir: string): void {
   const pkg = JSON.parse(fs.readFileSync(pkgPath, "utf-8"))
   const peers: Record<string, string> = pkg.peerDependencies ?? {}
 
-  const quartzRoot = path.resolve(pluginDir, "..", "..", "..")
+  // .quartz/plugins/<name>, or .quartz/plugins/@scope/<name> for a pinned npm plugin
+  const scoped = path.basename(path.dirname(pluginDir)).startsWith("@")
+  const quartzRoot = path.resolve(
+    pluginDir,
+    ...(scoped ? ["..", "..", "..", ".."] : ["..", "..", ".."]),
+  )
   const hostNodeModules = path.join(quartzRoot, "node_modules")
   // a local plugin is a symlink; relative links made through it would dangle
   const realDir = fs.realpathSync(pluginDir)

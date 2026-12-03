@@ -28,6 +28,140 @@ npx quartz plugin install --latest
 
 See the [[upgrade|CLI reference for upgrade]] for more details on available flags.
 
+## Upgrading from 5.4.0 to 5.4.1
+
+5.4.1 is a patch release. Upgrade as usual:
+
+```bash
+npx quartz upgrade
+```
+
+### Changes you may notice
+
+- **Links resolve as in Obsidian in more cases** (with the default `markdownLinkResolution: shortest`; see [[CrawlLinks]]). A link can now reach a different page than before:
+  - `[[./index|index]]` in a subfolder links to that folder's index page. It went to the home page.
+  - When several notes share a name, a link reaches the one under the linking note's folder, else the one with the shortest path. Before, a link such as `[Status](current.md)` in a vault where several folders have a `current.md` could point to a page that doesn't exist.
+  - A `../` link that names no note there resolves from the folder it leads to, and a link starting with `/` is a path from the content folder's root.
+- **Popovers with an Obsidian theme** ([[ThemesCore]]) show next to their link. On a scrolled page they appeared too high, often off screen, so links to headings and an embed's "link to original" seemed to show no popover.
+- **`npx quartz plugin install`** no longer changes `quartz.lock.json` when it reinstalls a pinned npm plugin (after a fresh clone or in CI).
+
+## Upgrading from 5.3 to 5.4
+
+```bash
+npx quartz upgrade
+npx quartz plugin install --latest
+```
+
+### Changes you may notice
+
+- **npm plugins are pinned in `quartz.lock.json`**: `npx quartz plugin add @scope/plugin` and `plugin install --from-config` no longer add npm plugins to Quartz's `package.json`. They are pinned in `quartz.lock.json` and installed into `.quartz/plugins/`, like Git plugins, so `npx quartz upgrade` can't conflict with them in `package.json` and `npm ci` can't remove them. See [[cli/plugin]].
+
+  npm plugins that are already in your `package.json` (added by `plugin add` before 5.4, or the Excalidraw plugin of the `obsidian` and `ttrpg` templates) keep working from there: when a plugin is in both, `package.json` wins. To move one to the lockfile, uninstall it and let Quartz pin it, then commit `package.json`, `package-lock.json` and `quartz.lock.json`:
+
+  ```bash
+  npm uninstall @quartz-community/obsidian-plugin-excalidraw
+  npx quartz plugin install --from-config
+  ```
+
+- **`extends` is stable** for `default` and local paths: its merge rules won't change in a minor release. `https://` URLs stay experimental. See [[configuration#Extending the default configuration]].
+- **Keys starting with `$` are reserved** in every file of an `extends` chain (the top-level `$schema` aside), for future merge operators. A config that uses one stops with an error naming the key; rename it. Configs without `extends` are not affected.
+- **`quartz.lock.json` sits next to the config file**. With `quartz.config.yaml` in Quartz's folder nothing changes. With `--config` pointing elsewhere, the lockfile is read and written in that folder. An existing `quartz.lock.json` in Quartz's folder is still used until that folder has one of its own. Plugin commands now take `--config` / `-C` too, and with `QUARTZ_CONFIG_PATH` they edit that file instead of `./quartz.config.yaml`. See [[cli/build#Custom config file]].
+
+### New
+
+- The [[github-action|Quartz GitHub Action]] builds a site from a repository that holds only your notes.
+
+See [[whats-new#New in 5.4|What's new in 5.4]].
+
+## Upgrading from 5.3.0 to 5.3.1
+
+5.3.1 is a patch release: fixes from a test audit of Quartz and its plugins, many checked against Obsidian. Upgrade as usual:
+
+```bash
+npx quartz upgrade
+npx quartz plugin install --latest
+```
+
+### Changes you may notice
+
+Most of these make a page look the way Obsidian shows it, so an existing site can look different after the upgrade.
+
+- **[[Bases]] sorting**: text sorts naturally ("Chapter 2" before "Chapter 10") and ignores case, also for the default order by file name. Empty values come last in both directions, including descending sorts. A column that mixes types sorts numbers, dates and durations by value and everything else as text. Group order follows the same rules.
+- **[[Bases]] filters and formulas**, as in Obsidian:
+  - `not:` leaves out a note that matches _any_ of its conditions (it left out only notes matching all of them).
+  - `status == null` matches notes without `status`, and `status != null` no longer keeps them.
+  - `"5" == 5` and `1 == true` are true, two strings compare as text (`"10" > "9"` is false), and an empty list counts as false.
+  - A formula can use a formula defined after it. `x / 0` shows ∞. `sum()`, `mean()`, `min()` and `max()` skip text and booleans, and are empty without numbers. `number("abc")` is an error.
+- **[[Bases]] group headings** show their value as a cell does: dates in the local format (not an ISO timestamp, sometimes of the previous day), durations as "4 days", links as the note's name, booleans as a checkbox.
+- **[[CanvasPage|Canvas]] edges** leave and enter each card through the side they name, with Obsidian's curve, and the arrow points into that side. An edge without sides joins the sides that face each other (it joined the cards' centres).
+- **Folder pages**: a folder whose own `index.md` is unlisted shows that note, with the folder listing below it. A generated folder page used to replace it.
+- **Tag links under a base path**: inline `#tag` links from notes two or more folders deep stay on the site. On a site served under a sub-path, such as a GitHub Pages project site, they went to `/tags/…` and returned 404.
+- **Locales without a translation** (such as `sv-SE`) no longer crash the build: Quartz uses a translation of the same language, else English, and prints a warning. Dates still use your locale.
+- **`npx quartz plugin install --latest`** no longer fails because a _disabled_ plugin can't be updated (for example an old `quartz-themes` entry). It prints a warning with the command to remove the entry.
+
+## Upgrading from 5.2 to 5.3
+
+Quartz 5.3 needs **Node.js 22.22 or later**. Then upgrade as usual:
+
+```bash
+npx quartz upgrade
+npx quartz plugin install --latest
+```
+
+### Changes you may notice
+
+- **Block anchors**: a block's id is now `^id` and links to it are `#^id` (`[[note#^para-1]]` → `note#^para-1`, was `note#para-1`), as in Obsidian, where blocks and headings are separate namespaces: block `^para-1` and heading `## Para 1` no longer share an id, so `[[#^para-1]]` and `[[#Para 1]]` each land on their own target. Links inside the site are regenerated; old `#id` URLs of blocks from outside the site now go to the top of the page (or to a heading of that name). CSS or scripts that select a block by id need `#\^para-1` (or `getElementById`).
+- **Unresolved links**: `configuration.links.disableBrokenWikilinks` is now on by default. Links to pages that don't exist get the `broken` class and are styled as unresolved, as in Obsidian. Links to pages a filter removes (drafts, unpublished notes) are marked the same way, with `data-filtered="<filter>"`. Set `links.disableBrokenWikilinks: false` to style them as before.
+- **Mermaid diagrams** render with [Pele](https://pele.run) by default, as in Obsidian, inside a `<div class="mermaid">` rather than a code block. Set `diagramRenderer: mermaid` on [[ObsidianFlavoredMarkdown]] to keep Mermaid.js. See [[Mermaid diagrams]].
+- **Block wrappers**: each top-level block of a note is wrapped in the `div` Obsidian puts it in (`div.el-p > p`, `div.el-h2 > h2`). Custom CSS that selects a page's blocks as direct children (`article > p`) no longer matches. Select them without `>`, or set `blockWrappers: false` on ObsidianFlavoredMarkdown.
+- **Transclusions** use Obsidian's embed markup: the title of a whole-note embed is a `div.markdown-embed-title` (it was an `h1`), and the content is in `div.markdown-embed-content`. It looks the same without a theme. Custom CSS for transclusions may need new selectors.
+- **Page structure**: the centre column is a `<main>` (it was a `div`; the `center` class is unchanged) and the default frame's sidebars are `<aside>` elements. Page listings use `h2` titles (they were `h3`) at the same size. Footnote links keep the `internal` class but no longer have `internal-link`.
+- **Colours**: the templates' `gray` and `tertiary` colours meet WCAG AA contrast. Your site keeps the colours in its own `quartz.config.yaml`. To adopt the new ones, set them under `configuration.theme.colors`:
+
+  ```yaml title="quartz.config.yaml"
+  configuration:
+    theme:
+      colors:
+        lightMode:
+          gray: "#727272" # was #b8b8b8
+          tertiary: "#587971" # was #84a59d
+        darkMode:
+          gray: "#7f7f7f" # was #646464
+  ```
+
+- **Folding**: the `obsidian` template folds headings and lists. Other sites can turn it on with `foldHeadings` and `foldLists` on ObsidianFlavoredMarkdown.
+- **Stylesheets**: component styles are one `component-<hash>.css` file instead of one per component. The styles are unchanged.
+- **Frontmatter** is read as YAML 1.2. Frontmatter with only comments has no properties, as in Obsidian, instead of being reported as invalid.
+- **Custom TypeScript**: type checking (`npm run check`) uses TypeScript 7 with `moduleResolution: bundler`. Code that imports a package's internal files may need to import from the package itself.
+
+### New options
+
+- `extends` (experimental in 5.3, stable since 5.4) and `before`/`after` on plugin entries. See [[configuration#Extending the default configuration]].
+- `configuration.slugs.stripDiacritics`. See [[configuration#General Configuration]].
+- The layout conditions `is-index`, `is-folder-index` and `not-<condition>`. See [[layout#Conditional Rendering]].
+- [[plugins/Explorer|Explorer]]: `sort`, `rootFolder`, and `order` in YAML. [[GitHubFlavoredMarkdown]]: `singleTilde`, `replacements`. [[ObsidianFlavoredMarkdown]]: `math`, `markdownEmbeds`, `blockWrappers`, `foldHeadings`, `foldLists`. [[CanvasPage]]: `wheelBehavior`, `textNodeMarkdown`.
+
+See [[whats-new#New in 5.3|What's new in 5.3]] for everything else.
+
+## Upgrading from 5.1 to 5.2
+
+```bash
+npx quartz upgrade
+npx quartz plugin doctor --fix
+```
+
+`--fix` moves the Fonts plugin's entry (`@quartz-community/quartz-fonts`) into `configuration.fonts`, now that font loading is built in. Until you run it, the entry keeps working and is applied automatically.
+
+### Changes you may notice
+
+- **Themes**: [[ThemesCore]] 3 converts Obsidian themes at build time, so the `@quartz-themes/<theme>` packages are no longer needed. Theme ids from 2.x (`tokyo-night`) keep working. The `aspects`, `include`, `calloutStyle` and `fonts` options were removed.
+- **Callouts and transclusions** render as `<div>` elements, as in Obsidian (callouts were `<blockquote>`). Callout titles are in `.callout-title-inner` without a `<p>`. Custom CSS for either may need new selectors.
+- **Bases** columns are labelled with the property's name (`priority`, `file name`) instead of title case (`Priority`, `Name`). Set `propertyLabels: title` on [[BasesPage]] for the old labels.
+- **Permalinks** with `.` or `..` segments are ignored with a warning.
+- **Fonts**: configured `body`, `code` and `interface` fonts now apply under an Obsidian theme, and the interface and heading fonts are loaded from Google Fonts like the others.
+
+See [[whats-new#New in 5.2|What's new in 5.2]] for everything else.
+
 ## Upgrading from 5.0 to 5.1
 
 Run the upgrade, then let `plugin doctor` update your config:

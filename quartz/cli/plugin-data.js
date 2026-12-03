@@ -1,8 +1,11 @@
+import { isHostDependency, npmPackageName, npmPluginDir } from "./npm-plugins.js"
+import { resolveLockfilePath } from "./lockfile-path.js"
 import fs from "fs"
 import path from "path"
 import { execSync } from "child_process"
 import YAML, { isMap, isNode, isScalar, isSeq } from "yaml"
 
+// Quartz's own folder; `quartz upgrade` merges this one. Plugin commands use getLockfilePath().
 const LOCKFILE_PATH = path.join(process.cwd(), "quartz.lock.json")
 const PLUGINS_DIR = path.join(process.cwd(), ".quartz", "plugins")
 const CONFIG_YAML_PATH = path.join(process.cwd(), "quartz.config.yaml")
@@ -158,6 +161,65 @@ export function readPluginsJson() {
   return data
 }
 
+/** Whether a config (as read from its file) extends another (`extends:` with at least one base). */
+export function configExtends(data) {
+  if (!isPlainObject(data)) return false
+  const value = data.extends
+  if (value === undefined || value === null) return false
+  return !Array.isArray(value) || value.length > 0
+}
+
+let configExtendsModule
+/**
+ * The build's `extends` implementation (quartz/plugins/loader/config-extends.ts), loaded through
+ * tsx only when a config uses `extends`, so the CLI merges exactly as the build does.
+ */
+export function loadConfigExtendsModule() {
+  configExtendsModule ??= import("tsx/esm/api").then(({ tsImport }) =>
+    tsImport("../plugins/loader/config-extends.ts", import.meta.url),
+  )
+  return configExtendsModule
+}
+
+/**
+ * The configuration the build uses: the config file with its `extends` applied. A config
+ * without `extends` is returned as read. Read-only commands (list, status, doctor, info,
+ * install, prune) use this; commands that edit the file keep using readPluginsJson(), which
+ * returns only what the user's file contains. Throws a clear error when a base can't be loaded.
+ */
+export async function resolveEffectiveConfig(data, configPath = resolveConfigPath()) {
+  if (!configExtends(data)) return data
+  const { resolveExtends } = await loadConfigExtendsModule()
+  return resolveExtends(data, configPath)
+}
+
+/** readPluginsJson() with `extends` applied; reports a base that can't be loaded and returns null. */
+export async function readEffectivePluginsJson() {
+  const data = readPluginsJson()
+  try {
+    return await resolveEffectiveConfig(data)
+  } catch (err) {
+    console.error(`✗ ${path.basename(resolveConfigPath())}: ${String(err?.message ?? err)}`)
+    process.exitCode = 1
+    return null
+  }
+}
+
+/**
+ * Local files the config extends (directly or through other bases), for `--serve` to watch.
+ * Empty when it extends nothing or a base can't be loaded (the build reports that).
+ */
+export async function extendedConfigFiles() {
+  const data = readPluginsJson()
+  if (!configExtends(data)) return []
+  try {
+    const { localExtendsFiles } = await loadConfigExtendsModule()
+    return await localExtendsFiles(data, resolveConfigPath())
+  } catch {
+    return []
+  }
+}
+
 /** Path of the config file the CLI reads from (may be a default/legacy file). */
 export function getConfigReadPath() {
   return resolveConfigPath()
@@ -191,12 +253,16 @@ export function writePluginsJson(data) {
   // Edit the user's file in place; when it does not exist yet, start from the
   // file we read the config from (e.g. quartz.config.default.yaml) so its
   // comments carry over.
+  // A config chosen with QUARTZ_CONFIG_PATH (`--config`) is the user's file: edited where it is
+  // (it used to be read from there and written to ./quartz.config.yaml).
+  const chosen = process.env.QUARTZ_CONFIG_PATH ? resolveConfigPath() : null
+  const target = chosen && /\.ya?ml$/.test(chosen) ? chosen : CONFIG_YAML_PATH
   let baseRaw
-  const basePath = fs.existsSync(CONFIG_YAML_PATH) ? CONFIG_YAML_PATH : resolveConfigPath()
+  const basePath = fs.existsSync(target) ? target : resolveConfigPath()
   if (fs.existsSync(basePath) && (basePath.endsWith(".yaml") || basePath.endsWith(".yml"))) {
     baseRaw = fs.readFileSync(basePath, "utf-8")
   }
-  writeDataToFile(CONFIG_YAML_PATH, rest, baseRaw)
+  writeDataToFile(target, rest, baseRaw)
 }
 
 function readDefaultPluginsJson() {
@@ -204,10 +270,16 @@ function readDefaultPluginsJson() {
   return readFileAsData(defaultPath)
 }
 
+/** quartz.lock.json of the config in use: next to it (see lockfile-path.js). */
+export function getLockfilePath() {
+  return resolveLockfilePath(resolveConfigPath())
+}
+
 export function readLockfile() {
-  if (!fs.existsSync(LOCKFILE_PATH)) return null
+  const lockfilePath = getLockfilePath()
+  if (!fs.existsSync(lockfilePath)) return null
   try {
-    return JSON.parse(fs.readFileSync(LOCKFILE_PATH, "utf-8"))
+    return JSON.parse(fs.readFileSync(lockfilePath, "utf-8"))
   } catch {
     return null
   }
@@ -221,7 +293,7 @@ export function writeLockfile(lockfile) {
     }
     lockfile = { ...lockfile, plugins: sorted }
   }
-  fs.writeFileSync(LOCKFILE_PATH, JSON.stringify(lockfile, null, 2) + "\n")
+  fs.writeFileSync(getLockfilePath(), JSON.stringify(lockfile, null, 2) + "\n")
 }
 
 /**
@@ -315,8 +387,9 @@ export const SOURCE_FORMATS_HELP = [
 ]
 
 /**
- * Directory a configured plugin lives in: node_modules for npm packages,
- * .quartz/plugins/<name> for everything else. Returns null when unparseable.
+ * Directory a configured plugin lives in: node_modules for npm packages package.json lists,
+ * .quartz/plugins/@scope/<name> for other npm packages (pinned in quartz.lock.json, see
+ * npm-plugins.js), .quartz/plugins/<name> for everything else. Returns null when unparseable.
  */
 export function resolvePluginDir(source) {
   let parsed
@@ -326,7 +399,8 @@ export function resolvePluginDir(source) {
     return null
   }
   if (parsed.npmPackage) {
-    const pkgName = getSourceUrl(source)
+    const pkgName = npmPackageName(getSourceUrl(source))
+    if (!isHostDependency(pkgName)) return npmPluginDir(pkgName, PLUGINS_DIR)
     return path.join(process.cwd(), "node_modules", ...pkgName.split("/"))
   }
   return path.join(PLUGINS_DIR, parsed.name)

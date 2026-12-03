@@ -8,13 +8,13 @@ This guide walks you through setting up Quartz from scratch. If you already ran 
 
 You need these tools installed before continuing:
 
-- **[Node.js](https://nodejs.org/) v22 or later** (run `node -v` to check)
+- **[Node.js](https://nodejs.org/) v22.22 or later** (run `node -v` to check)
 - **npm v10.9.2 or later** (bundled with Node — run `npm -v` to check)
 - **[Git](https://git-scm.com/)** (run `git -v` to check)
 
 > [!warning] Common issues
 >
-> - **Linux**: System packages (`apt install nodejs`) often ship much older versions. Use [nvm](https://github.com/nvm-sh/nvm) or the [NodeSource](https://github.com/nodesource/distributions) repository to get Node.js v22.
+> - **Linux**: System packages (`apt install nodejs`) often ship much older versions. Use [nvm](https://github.com/nvm-sh/nvm) or the [NodeSource](https://github.com/nodesource/distributions) repository to get Node.js v22.22 or later.
 > - **Windows**: When installing Git, make sure **"Git from the command line and also from 3rd-party software"** is selected so that `git` is available in your terminal. If `node -v` or `git -v` shows "command not found", restart your terminal or check your PATH.
 > - **macOS**: The Xcode command-line tools include Git (`xcode-select --install`). For Node.js, [nvm](https://github.com/nvm-sh/nvm) or the [official installer](https://nodejs.org/) both work.
 
@@ -29,6 +29,9 @@ Follow these in order:
 2. **[[authoring-content|Authoring Content]]** — Write and organize your Markdown notes in the `content/` folder
 3. **[[installation#Setting Up Your GitHub Repository|Push to GitHub]]** — Create a repository and push your site with `npx quartz sync`
 4. **[[hosting|Deploy]]** — Host your site for free on GitHub Pages, Cloudflare, Netlify, or Vercel
+
+> [!tip]
+> To publish notes from a GitHub repository without a copy of Quartz, skip these steps and use the [[github-action|Quartz GitHub Action]].
 
 ## Upgrading & Migrating
 

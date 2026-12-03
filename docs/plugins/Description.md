@@ -11,7 +11,7 @@ required: false
 
 This plugin generates descriptions that are used as metadata for the HTML `head`, the [[RSS Feed]] and in [[folder and tag listings]] if there is no main body content, the description is used as the text between the title and the listing.
 
-If the frontmatter contains a `description` property, it is used (see [[authoring content#Syntax]]). Otherwise, the plugin builds one from the first sentences of the content.
+If the frontmatter contains a `description` property, it is used (see [[getting-started/authoring-content#Syntax|authoring content]]). Otherwise, the plugin builds one from the first sentences of the content.
 
 > [!note]
 > For information on how to add, remove or configure plugins, see the [[configuration#Plugins|Configuration]] page.

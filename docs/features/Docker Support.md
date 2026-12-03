@@ -6,11 +6,22 @@ tags:
 
 Quartz comes shipped with a Docker image that will allow you to preview your Quartz locally without installing Node.
 
-You can run the below one-liner to run Quartz in Docker.
+From your copy of Quartz, run the below one-liner to build the image and run Quartz in Docker.
 
 ```sh
 docker run --rm -itp 8080:8080 -p 3001:3001 -v ./content:/usr/src/app/content $(docker build -q .)
 ```
+
+Each Quartz release is also published as an image, `ghcr.io/jackyzha0/quartz`, tagged with its version (`5.4.1`), its minor version (`5.4`) and `latest`. To preview a folder of notes and your configuration with it:
+
+```sh
+docker run --rm -itp 8080:8080 -p 3001:3001 \
+  -v ./content:/usr/src/app/content \
+  -v ./quartz.config.yaml:/usr/src/app/quartz.config.yaml \
+  ghcr.io/jackyzha0/quartz:5.4
+```
+
+Leave out the second `-v` to use Quartz's default configuration.
 
 > [!warning] Not to be used for production
 > Serve mode is intended for local previews only.

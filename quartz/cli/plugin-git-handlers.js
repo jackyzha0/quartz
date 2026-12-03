@@ -4,6 +4,11 @@ import os from "os"
 import { styleText } from "util"
 import {
   readPluginsJson,
+  readEffectivePluginsJson,
+  resolveEffectiveConfig,
+  configExtends,
+  loadConfigExtendsModule,
+  getConfigReadPath,
   writePluginsJson,
   readLockfile,
   writeLockfile,
@@ -12,7 +17,7 @@ import {
   parseGitSource,
   getGitCommit,
   PLUGINS_DIR,
-  LOCKFILE_PATH,
+  getLockfilePath,
   isLocalSource,
   getSourceUrl,
   formatSource,
@@ -51,6 +56,19 @@ import {
   npmAsync,
 } from "./subprocess.js"
 import { writePluginIndex } from "./plugin-index.js"
+import {
+  installedNpmPluginVersion,
+  installNpmPlugin,
+  isHostDependency,
+  isNpmLockEntry,
+  nextNpmLockEntry,
+  latestNpmVersion,
+  latestNpmVersionAsync,
+  listPluginDirNames,
+  npmPackageName,
+  npmPluginDir,
+  removeNpmPlugin,
+} from "./npm-plugins.js"
 import {
   builtinKeyFor,
   builtinMessage,
@@ -126,6 +144,67 @@ function resolveConfigEntryOrReport(json, name) {
   else console.log(styleText("gray", "  Run 'npx quartz plugin list' to see configured plugins."))
   markFailed()
   return null
+}
+
+/**
+ * For commands that edit quartz.config.yaml: `json` is the user's own file (what gets written
+ * back) and `effective` the configuration the build uses (with `extends` applied; the same
+ * object without it). Plugins are looked up in `effective`; changes go to the user's entry for
+ * the plugin (see overlayEntryFor), never the merged configuration. Returns null after
+ * reporting when a base can't be loaded.
+ */
+async function readConfigForEdit() {
+  const json = readPluginsJson()
+  if (!configExtends(json)) return { json, effective: json, extending: false }
+  try {
+    const effective = await resolveEffectiveConfig(json, getConfigReadPath())
+    const { pluginMatchKey } = await loadConfigExtendsModule()
+    return { json, effective, extending: true, matchKey: pluginMatchKey }
+  } catch (err) {
+    console.log(
+      styleText(
+        "red",
+        `✗ ${path.basename(getConfigReadPath())}: ${String(err?.message ?? err)} — nothing changed`,
+      ),
+    )
+    markFailed()
+    return null
+  }
+}
+
+/**
+ * The user's entry for a plugin of the merged configuration (matched as `extends` merges
+ * entries; the last one wins when there are several). With `create`, an entry
+ * `{ source }` is added when the user's file has none, which then changes only what is set in it.
+ */
+function overlayEntryFor(edit, mergedEntry, create = false) {
+  if (!edit.extending) return mergedEntry
+  if (edit.json.plugins == null) edit.json.plugins = []
+  if (!Array.isArray(edit.json.plugins)) {
+    throw new Error(`"plugins" in ${path.basename(getConfigReadPath())} must be a list`)
+  }
+  const key = edit.matchKey(mergedEntry.source)
+  let entry = edit.json.plugins.findLast((e) => {
+    try {
+      return e?.source !== undefined && edit.matchKey(e.source) === key
+    } catch {
+      return false
+    }
+  })
+  if (!entry && create) {
+    entry = { source: mergedEntry.source }
+    edit.json.plugins.push(entry)
+  }
+  return entry
+}
+
+function hasOptionPath(obj, segments) {
+  let node = obj
+  for (const segment of segments) {
+    if (node === null || typeof node !== "object" || !(segment in node)) return false
+    node = node[segment]
+  }
+  return node !== undefined && node !== null
 }
 
 /** Read the manifest (`quartz` field of package.json) of a configured plugin, if installed. */
@@ -320,7 +399,12 @@ export function linkPeerPlugins(pluginDir) {
   const pkg = JSON.parse(fs.readFileSync(pkgPath, "utf-8"))
   const peers = pkg.peerDependencies ?? {}
 
-  const quartzRoot = path.resolve(pluginDir, "..", "..", "..")
+  // .quartz/plugins/<name>, or .quartz/plugins/@scope/<name> for a pinned npm plugin
+  const scoped = path.basename(path.dirname(pluginDir)).startsWith("@")
+  const quartzRoot = path.resolve(
+    pluginDir,
+    ...(scoped ? ["..", "..", "..", ".."] : ["..", "..", ".."]),
+  )
   const hostNodeModules = path.join(quartzRoot, "node_modules")
   // a local plugin is a symlink; relative links made through it would dangle
   const realDir = fs.realpathSync(pluginDir)
@@ -405,12 +489,8 @@ function canonicalSource(source) {
 function findPluginByPackageName(packageName) {
   if (!fs.existsSync(PLUGINS_DIR)) return null
 
-  const plugins = fs.readdirSync(PLUGINS_DIR).filter((entry) => {
-    const entryPath = path.join(PLUGINS_DIR, entry)
-    return fs.statSync(entryPath).isDirectory()
-  })
-
-  for (const pluginDirName of plugins) {
+  // `name` for Git and local plugins, `@scope/name` for pinned npm plugins
+  for (const pluginDirName of listPluginDirNames(PLUGINS_DIR)) {
     const pkgPath = path.join(PLUGINS_DIR, pluginDirName, "package.json")
     if (!fs.existsSync(pkgPath)) continue
     try {
@@ -427,14 +507,155 @@ async function regeneratePluginIndex() {
   // npm plugins in the config are part of the index too (they used to be dropped here until the
   // next build regenerated it); the generator is shared with the build, see plugin-index.js
   const npmPackages = []
-  for (const entry of readPluginsJson()?.plugins ?? []) {
+  for (const entry of (await readEffectivePluginsJson())?.plugins ?? []) {
     if (builtinMessage(entry.source)) continue
     try {
       const parsed = parseGitSource(entry.source)
-      if (parsed.npmPackage) npmPackages.push(parsed.name)
+      // pinned npm plugins are directories in .quartz/plugins, which the index reads anyway
+      if (parsed.npmPackage && isHostDependency(npmPackageName(parsed.name)))
+        npmPackages.push(parsed.name)
     } catch {}
   }
   writePluginIndex({ pluginsDir: PLUGINS_DIR, npmPackages, verbose: true })
+}
+
+/**
+ * The npm plugins `plugin install` takes care of: those package.json doesn't list are pinned in
+ * quartz.lock.json and installed into .quartz/plugins/@scope/name (see npm-plugins.js); those it
+ * lists stay with npm. Runs before the Git plugins and writes their lock entries itself; the Git
+ * steps after it leave npm entries alone.
+ *
+ * - default: install each pinned plugin at its locked version (configured but unpinned ones get
+ *   a hint to run `install --from-config`)
+ * - `fromConfig`: also pin and install configured ones without an entry (at the latest version),
+ *   and remove entries the config no longer has
+ * - `latest`: move every pin to the version npm's `latest` tag points at
+ */
+async function syncNpmPlugins({ pluginsJson, names, fromConfig, latest, dryRun }) {
+  const lockfile = readLockfile() ?? { version: "1.0.0", plugins: {} }
+  lockfile.plugins ??= {}
+
+  const configured = new Map()
+  for (const entry of pluginsJson?.plugins ?? []) {
+    try {
+      if (!parseGitSource(entry.source).npmPackage) continue
+      const pkg = npmPackageName(getSourceUrl(entry.source))
+      if (NPM_NAME_PATTERN.test(pkg)) configured.set(pkg, entry)
+    } catch {}
+  }
+  const lockedNames = Object.entries(lockfile.plugins)
+    .filter(([, entry]) => isNpmLockEntry(entry))
+    .map(([name]) => name)
+  const wanted = (pkg) =>
+    !names?.length || names.some((n) => n === pkg || n === shortPluginName(pkg))
+  const all = [...new Set([...configured.keys(), ...lockedNames])].filter(wanted)
+
+  let changed = false
+  let installedAny = false
+
+  // package.json wins: an entry left from when the plugin was pinned goes
+  for (const pkg of all.filter((p) => isHostDependency(p))) {
+    if (!isNpmLockEntry(lockfile.plugins[pkg])) continue
+    console.log(styleText("gray", `${pkg} is in package.json, which versions it: removing its pin`))
+    if (dryRun) continue
+    delete lockfile.plugins[pkg]
+    removeNpmPlugin(pkg, PLUGINS_DIR)
+    changed = true
+  }
+
+  const unpinned = []
+  const rows = []
+  for (const pkg of all.filter((p) => !isHostDependency(p))) {
+    const entry = configured.get(pkg)
+    const lockEntry = isNpmLockEntry(lockfile.plugins[pkg]) ? lockfile.plugins[pkg] : undefined
+
+    if (!entry) {
+      // pinned, but no longer configured
+      if (!fromConfig) continue
+      console.log(styleText("yellow", `${pkg} — pinned but not in the config: removing it`))
+      if (dryRun) continue
+      delete lockfile.plugins[pkg]
+      removeNpmPlugin(pkg, PLUGINS_DIR)
+      changed = true
+      installedAny = true
+      continue
+    }
+    // like Git plugins: a disabled plugin isn't installed until it is pinned
+    if (!lockEntry && !entry.enabled) continue
+    if (!lockEntry && !fromConfig && !latest) {
+      unpinned.push(pkg)
+      continue
+    }
+
+    const installedVersion = installedNpmPluginVersion(pkg, PLUGINS_DIR)
+    let version = lockEntry?.version
+    if (latest || !version) {
+      try {
+        version = latestNpmVersion(pkg)
+      } catch (err) {
+        console.log(styleText("red", `✗ ${pkg}: could not look up its latest version on npm`))
+        console.log(styleText("gray", `  ${describeCommandError(err)}`))
+        markFailed()
+        continue
+      }
+    }
+
+    if (dryRun) {
+      rows.push({ pkg, installed: installedVersion ?? "—", target: version })
+      continue
+    }
+    // `restore` (clean) also leaves a plugin that is installed at its pinned version alone
+    if (installedVersion === version && lockEntry?.version === version) continue
+
+    try {
+      console.log(styleText("cyan", `→ Installing ${pkg}@${version} from npm...`))
+      const result = installNpmPlugin(pkg, {
+        version,
+        integrity: lockEntry?.version === version ? lockEntry.integrity : undefined,
+        pluginsDir: PLUGINS_DIR,
+      })
+      linkPeerPlugins(npmPluginDir(pkg, PLUGINS_DIR))
+      const next = nextNpmLockEntry(lockEntry, entry.source, result)
+      if (next !== lockEntry) {
+        lockfile.plugins[pkg] = next
+        changed = true
+      }
+      installedAny = true
+      console.log(styleText("green", `✓ Installed ${pkg}@${result.version}`))
+    } catch (err) {
+      console.log(styleText("red", `✗ Failed to install ${pkg} from npm`))
+      console.log(styleText("gray", `  ${describeCommandError(err)}`))
+      markFailed()
+    }
+  }
+
+  if (rows.length > 0) {
+    console.log(styleText("bold", latest ? "npm plugins (latest):" : "npm plugins to install:"))
+    const width = Math.max(...rows.map((row) => row.pkg.length)) + 2
+    for (const { pkg, installed, target } of rows) {
+      const status =
+        installed === target
+          ? styleText("green", "up to date")
+          : styleText("yellow", `${installed} → ${target}`)
+      console.log(`  ${pkg.padEnd(width)}${status}`)
+    }
+    console.log()
+  }
+  if (unpinned.length > 0) {
+    console.log(
+      styleText(
+        "yellow",
+        `⚠ ${unpinned.length} npm plugin(s) in the config are not pinned in quartz.lock.json: ${unpinned.join(", ")}`,
+      ),
+    )
+    console.log(
+      styleText("gray", "  Run 'npx quartz plugin install --from-config' to install and pin them."),
+    )
+  }
+
+  if (changed && !dryRun) writeLockfile(lockfile)
+  if (installedAny && !dryRun) await regeneratePluginIndex()
+  return { installedAny }
 }
 
 export async function handlePluginInstallUnified({
@@ -455,19 +676,41 @@ export async function handlePluginInstallUnified({
 
   // Plugins that are built into core now (crawl-links, remove-draft, content-index) are never
   // cloned or built, even if the config or the lockfile still lists them.
-  const rawPluginsJson = readPluginsJson()
+  // with `extends`, the plugins of the merged configuration (as the build loads them)
+  const rawPluginsJson = await readEffectivePluginsJson()
+  if (!rawPluginsJson && configExtends(readPluginsJson())) return
   const pluginsJson = rawPluginsJson && {
     ...rawPluginsJson,
     plugins: (rawPluginsJson.plugins ?? []).filter((entry) => !builtinMessage(entry.source)),
   }
+  // npm plugins package.json doesn't list are pinned and installed first; without a lockfile
+  // they are pinned from the config, as Git plugins are below
+  const hadLockfile = readLockfile() !== null
+  await syncNpmPlugins({
+    pluginsJson,
+    names,
+    fromConfig: fromConfig || !hadLockfile,
+    latest,
+    dryRun,
+  })
+
+  // the steps below handle Git and local plugins; npm entries are written back as they are
   let lockfile = readLockfile()
+  const npmLockEntries = Object.fromEntries(
+    Object.entries(lockfile?.plugins ?? {}).filter(([, entry]) => isNpmLockEntry(entry)),
+  )
+  const withNpmEntries = (lf) => ({ ...lf, plugins: { ...npmLockEntries, ...lf.plugins } })
   if (lockfile) {
     lockfile = {
       ...lockfile,
       plugins: Object.fromEntries(
-        Object.entries(lockfile.plugins ?? {}).filter(([name]) => !builtinMessage(name)),
+        Object.entries(lockfile.plugins ?? {}).filter(
+          ([name, entry]) => !builtinMessage(name) && !isNpmLockEntry(entry),
+        ),
       ),
     }
+    // a lockfile the npm step just created holds no Git pins: install those from the config
+    if (!hadLockfile && Object.keys(lockfile.plugins).length === 0) lockfile = null
   }
 
   if (!fromConfig && !lockfile) {
@@ -479,12 +722,7 @@ export async function handlePluginInstallUnified({
       }
     })
     if (gitEntries.length === 0 && findMissingNpmPlugins(pluginsJson).length === 0) {
-      console.log(
-        styleText(
-          "green",
-          "✓ No Git or local plugins to install (plugins from npm are installed by 'npm install' / 'npm ci')",
-        ),
-      )
+      console.log(styleText("green", "✓ No Git or local plugins to install"))
       return
     }
     if (dryRun && latest) {
@@ -924,7 +1162,7 @@ export async function handlePluginInstallUnified({
     }
 
     if (lockfileChanged) {
-      writeLockfile(lockfile)
+      writeLockfile(withNpmEntries(lockfile))
       console.log()
       if (failed === 0) {
         console.log(styleText("green", `✓ Resolved ${installed.length} plugin(s)`))
@@ -1092,6 +1330,13 @@ export async function handlePluginInstallUnified({
     const pluginsToUpdate = nameFilter ? Array.from(nameFilter) : Object.keys(lockfile.plugins)
     const updatedPlugins = []
     let lockfileChanged = false
+    // Disabled in the config: the build never loads them, so failing to update one is a warning,
+    // not a failed update (an old entry whose repository changed layout failed every update).
+    const disabledNames = new Set(
+      (pluginsJson?.plugins ?? [])
+        .filter((entry) => entry.enabled === false)
+        .map((entry) => extractPluginName(entry.source)),
+    )
 
     // Phase 1: Validate and categorize plugins (fast, sequential)
     const validPlugins = []
@@ -1176,6 +1421,16 @@ export async function handlePluginInstallUnified({
             }
           }
         } catch (error) {
+          if (disabledNames.has(name)) {
+            console.log(
+              styleText(
+                "yellow",
+                `⚠ Could not update ${name} (disabled, so the build does not load it): ${describeCommandError(error)}\n` +
+                  `  Remove it with \`npx quartz plugin remove ${name}\` or fix its source.`,
+              ),
+            )
+            return
+          }
           console.log(
             styleText("red", `✗ Failed to update ${name}: ${describeCommandError(error)}`),
           )
@@ -1203,7 +1458,7 @@ export async function handlePluginInstallUnified({
     }
 
     if (lockfileChanged) {
-      writeLockfile(lockfile)
+      writeLockfile(withNpmEntries(lockfile))
       console.log()
       console.log(styleText("gray", "Updated quartz.lock.json"))
     }
@@ -1415,7 +1670,11 @@ export async function handlePluginInstallUnified({
 
 const NPM_NAME_PATTERN = /^@[a-z0-9-~][a-z0-9-._~]*\/[a-z0-9-~][a-z0-9-._~]*$/
 
-/** Enabled npm-sourced plugins whose package is not present in node_modules. */
+/**
+ * Enabled npm-sourced plugins in package.json whose package is not present in node_modules
+ * (`npm install` installs them). Plugins package.json doesn't list are pinned in
+ * quartz.lock.json instead, see syncNpmPlugins.
+ */
 function findMissingNpmPlugins(pluginsJson) {
   const missing = []
   for (const entry of pluginsJson?.plugins ?? []) {
@@ -1424,6 +1683,7 @@ function findMissingNpmPlugins(pluginsJson) {
       if (!parseGitSource(entry.source).npmPackage) continue
       const pkg = getSourceUrl(entry.source)
       if (!NPM_NAME_PATTERN.test(pkg)) continue
+      if (!isHostDependency(npmPackageName(pkg))) continue
       const dir = resolvePluginDir(entry.source)
       if (dir && !fs.existsSync(path.join(dir, "package.json"))) missing.push(pkg)
     } catch {}
@@ -1476,8 +1736,12 @@ export async function handlePluginAdd(
     fs.mkdirSync(PLUGINS_DIR, { recursive: true })
   }
 
-  const pluginsJson = readPluginsJson()
-  const configured = pluginsJson?.plugins ?? []
+  const edit = await readConfigForEdit()
+  if (!edit) return
+  // added entries go to the user's file; "already configured" also covers plugins that come
+  // from an `extends` base
+  const pluginsJson = edit.json
+  const configured = Array.isArray(edit.effective?.plugins) ? edit.effective.plugins : []
 
   const addedPlugins = []
   let hadFailure = false
@@ -1515,11 +1779,46 @@ export async function handlePluginAdd(
           )
           continue
         }
-        console.log(styleText("cyan", `→ Installing ${name} from npm...`))
-        npm(["install", assertNpmSpec(parsed.name)], { cwd: process.cwd(), stdio: "inherit" })
         const configSource = nameOverride ? { repo: parsed.name, name: nameOverride } : parsed.name
-        const pluginDir = path.join(process.cwd(), "node_modules", ...parsed.name.split("/"))
-        addedPlugins.push({ name, pluginDir, source: parsed.name, configSource, npm: true })
+        const pkg = npmPackageName(parsed.name)
+        if (isHostDependency(pkg)) {
+          // in package.json already (a default plugin, or one installed with npm): npm's
+          console.log(styleText("cyan", `→ Installing ${name} from npm (package.json)...`))
+          npm(["install", assertNpmSpec(parsed.name)], { cwd: process.cwd(), stdio: "inherit" })
+          const pluginDir = path.join(process.cwd(), "node_modules", ...pkg.split("/"))
+          addedPlugins.push({ name, pluginDir, source: parsed.name, configSource, npm: true })
+          continue
+        }
+        // pinned in quartz.lock.json and installed into .quartz/plugins/@scope/name, so Quartz's
+        // package.json stays as Quartz ships it (see npm-plugins.js)
+        console.log(styleText("cyan", `→ Installing ${name} from npm...`))
+        const requested = parsed.name.slice(pkg.length + 1) || "latest"
+        let result
+        try {
+          result = installNpmPlugin(pkg, { version: requested, pluginsDir: PLUGINS_DIR })
+        } catch (err) {
+          console.log(styleText("red", `✗ Failed to install ${pkg} from npm`))
+          console.log(styleText("gray", `  ${describeCommandError(err)}`))
+          hadFailure = true
+          continue
+        }
+        const pluginDir = npmPluginDir(pkg, PLUGINS_DIR)
+        linkPeerPlugins(pluginDir)
+        lockfile.plugins[pkg] = {
+          source: configSource,
+          ...result,
+          installedAt: new Date().toISOString(),
+        }
+        lockfileChanged = true
+        console.log(styleText("green", `✓ Installed ${pkg}@${result.version}`))
+        addedPlugins.push({
+          name,
+          pluginDir,
+          source: parsed.name,
+          configSource,
+          npm: true,
+          skipBuild: true,
+        })
         continue
       }
       const name = nameOverride ?? parsed.name
@@ -1696,7 +1995,11 @@ export async function handlePluginAdd(
     writeLockfile(lockfile)
   }
 
-  if (pluginsJson?.plugins && addedPlugins.length > 0) {
+  // an extending config may have no `plugins:` yet
+  if (pluginsJson && pluginsJson.plugins == null && addedPlugins.length > 0) {
+    pluginsJson.plugins = []
+  }
+  if (Array.isArray(pluginsJson?.plugins) && addedPlugins.length > 0) {
     for (const { pluginDir, source, configSource } of addedPlugins) {
       const manifest = readManifestFromPackageJson(pluginDir)
       const newEntry = {
@@ -1774,13 +2077,36 @@ export async function handlePluginAdd(
 
 export async function handlePluginRemove(names) {
   const lockfile = readLockfile() ?? { version: "1.0.0", plugins: {} }
-  const pluginsJson = readPluginsJson()
+  const edit = await readConfigForEdit()
+  if (!edit) return
+  const pluginsJson = edit.json
+  // With `extends`: the plugins the bases configure (without the user's entries). Those can't
+  // be removed from the user's file, only disabled.
+  const basePlugins = edit.extending
+    ? ((await resolveEffectiveConfig({ ...pluginsJson, plugins: [] }, getConfigReadPath()))
+        .plugins ?? [])
+    : []
   let lockfileChanged = false
   let configChanged = false
   let removedFiles = false
   const removedSources = []
 
   for (const name of names) {
+    const fromBase = findConfigEntries(basePlugins, name, nameHelpers).indices
+    if (fromBase.length > 0) {
+      const label = extractPluginName(basePlugins[fromBase[0]].source)
+      console.log(
+        styleText(
+          "red",
+          `✗ ${label} comes from the configuration ${path.basename(getConfigReadPath())} extends, so it can't be removed from your file.`,
+        ),
+      )
+      console.log(
+        styleText("gray", `  Turn it off with 'npx quartz plugin disable ${label}' instead.`),
+      )
+      markFailed()
+      continue
+    }
     // Prefer the config entry (accepts short names such as "explorer").
     const { indices } = findConfigEntries(pluginsJson?.plugins ?? [], name, nameHelpers)
     const configIndex = indices.length === 1 ? indices[0] : -1
@@ -1796,11 +2122,17 @@ export async function handlePluginRemove(names) {
       try {
         const parsed = parseGitSource(configEntry.source)
         isNpm = Boolean(parsed.npmPackage)
-        if (!isNpm && !lockfile.plugins[lockKey]) lockKey = parsed.name
+        if (isNpm) lockKey = npmPackageName(getSourceUrl(configEntry.source))
+        else if (!lockfile.plugins[lockKey]) lockKey = parsed.name
       } catch {}
+    } else if (isNpmLockEntry(lockfile.plugins[lockKey])) {
+      isNpm = true
     }
-    const pluginDir = path.join(PLUGINS_DIR, lockKey)
-    const installed = !isNpm && (Boolean(lockfile.plugins[lockKey]) || fs.existsSync(pluginDir))
+    // an npm plugin package.json doesn't list is pinned and installed like a Git plugin
+    const pinnedNpm = isNpm && !isHostDependency(lockKey)
+    const pluginDir = path.join(PLUGINS_DIR, ...lockKey.split("/"))
+    const installed =
+      (!isNpm || pinnedNpm) && (Boolean(lockfile.plugins[lockKey]) || fs.existsSync(pluginDir))
 
     if (!configEntry && !installed) {
       const candidates = [
@@ -1826,7 +2158,10 @@ export async function handlePluginRemove(names) {
     console.log(styleText("cyan", `→ Removing ${displayName}...`))
 
     if (installed) {
-      if (fs.existsSync(pluginDir) || fs.lstatSync(pluginDir, { throwIfNoEntry: false })) {
+      if (pinnedNpm) {
+        removeNpmPlugin(lockKey, PLUGINS_DIR)
+        removedFiles = true
+      } else if (fs.existsSync(pluginDir) || fs.lstatSync(pluginDir, { throwIfNoEntry: false })) {
         fs.rmSync(pluginDir, { recursive: true, force: true })
         removedFiles = true
       }
@@ -1841,7 +2176,7 @@ export async function handlePluginRemove(names) {
       removedSources.push(configEntry.source)
     }
     console.log(styleText("green", `✓ Removed ${displayName}`))
-    if (isNpm) {
+    if (isNpm && !pinnedNpm && configEntry) {
       console.log(
         styleText(
           "gray",
@@ -1892,7 +2227,9 @@ export async function handlePluginRemove(names) {
 }
 
 async function setEnabled(names, enabled) {
-  const json = readPluginsJson()
+  const edit = await readConfigForEdit()
+  if (!edit) return
+  const json = edit.json
   const verb = enabled ? "enable" : "disable"
   if (!json) {
     console.log(styleText("red", `✗ No quartz.config.yaml found. Cannot ${verb} plugins.`))
@@ -1903,12 +2240,13 @@ async function setEnabled(names, enabled) {
   let changed = false
   for (const name of names) {
     const builtin = builtinMessage(name)
-    if (builtin && !(json.plugins ?? []).some((e) => officialPluginName(e.source) === name)) {
+    const plugins = Array.isArray(edit.effective.plugins) ? edit.effective.plugins : []
+    if (builtin && !plugins.some((e) => officialPluginName(e.source) === name)) {
       console.log(styleText("yellow", `⚠ ${builtin}`))
       markFailed()
       continue
     }
-    const resolved = resolveConfigEntryOrReport(json, name)
+    const resolved = resolveConfigEntryOrReport(edit.effective, name)
     if (!resolved) continue
     const { entry } = resolved
     const label = extractPluginName(entry.source)
@@ -1917,7 +2255,8 @@ async function setEnabled(names, enabled) {
       console.log(styleText("gray", `✓ ${label} is already ${verb}d`))
       continue
     }
-    entry.enabled = enabled
+    // with `extends`: set in the user's entry for the plugin (added if needed)
+    overlayEntryFor(edit, entry, true).enabled = enabled
     changed = true
     console.log(styleText("green", `✓ ${enabled ? "Enabled" : "Disabled"} ${label}`))
     if (
@@ -1962,14 +2301,18 @@ function printOptionIssues(issues, label) {
 }
 
 export async function handlePluginConfig(name, options = {}) {
-  const json = readPluginsJson()
+  const edit = await readConfigForEdit()
+  if (!edit) return
+  const json = edit.json
   if (!json) {
     console.log(styleText("red", "✗ No quartz.config.yaml found."))
     markFailed()
     return
   }
 
-  const resolved = resolveConfigEntryOrReport(json, name)
+  // `entry` is the plugin as the build sees it (merged with `extends` bases); changes go to
+  // `target`, the user's own entry for it
+  const resolved = resolveConfigEntryOrReport(edit.effective, name)
   if (!resolved) return
   const { entry } = resolved
   const label = extractPluginName(entry.source)
@@ -1979,7 +2322,8 @@ export async function handlePluginConfig(name, options = {}) {
   const unsets = [options.unset ?? []].flat().filter((v) => v !== undefined)
 
   if (sets.length > 0 || unsets.length > 0) {
-    if (!entry.options || typeof entry.options !== "object") entry.options = {}
+    const target = overlayEntryFor(edit, entry, true)
+    if (!target.options || typeof target.options !== "object") target.options = {}
     let changed = false
     for (const assignment of sets) {
       const eqIndex = String(assignment).indexOf("=")
@@ -1996,7 +2340,7 @@ export async function handlePluginConfig(name, options = {}) {
         continue
       }
       const value = parseCliValue(assignment.slice(eqIndex + 1))
-      setOptionPath(entry.options, segments, value)
+      setOptionPath(target.options, segments, value)
       changed = true
       console.log(
         styleText("green", `✓ Set ${label}.${segments.join(".")} = ${JSON.stringify(value)}`),
@@ -2010,7 +2354,29 @@ export async function handlePluginConfig(name, options = {}) {
     }
     for (const keyPath of unsets) {
       const segments = parseOptionPath(String(keyPath))
-      if (unsetOptionPath(entry.options, segments)) {
+      if (edit.extending) {
+        // drop the user's value, then reset a value a base still sets with `null` (merging
+        // removes the key, so the plugin's default applies)
+        const hadOwn = unsetOptionPath(target.options, segments)
+        const merged = await resolveEffectiveConfig(json, getConfigReadPath())
+        const key = edit.matchKey(entry.source)
+        const now = (merged.plugins ?? []).findLast((e) => edit.matchKey(e.source) === key)
+        const fromBase = hasOptionPath(now?.options, segments)
+        if (fromBase) setOptionPath(target.options, segments, null)
+        if (hadOwn || fromBase) {
+          changed = true
+          console.log(
+            styleText(
+              "green",
+              `✓ Unset ${label}.${segments.join(".")} (plugin default applies${fromBase ? "; null overrides the extended config" : ""})`,
+            ),
+          )
+        } else {
+          console.log(styleText("yellow", `⚠ ${label} has no option "${keyPath}" set`))
+        }
+        continue
+      }
+      if (unsetOptionPath(target.options, segments)) {
         changed = true
         console.log(
           styleText("green", `✓ Unset ${label}.${segments.join(".")} (plugin default applies)`),
@@ -2082,6 +2448,18 @@ function collectUntrackedEntries(pluginsJson, lockfile) {
       continue
     }
     if (parsed.npmPackage) {
+      const pkgName = npmPackageName(getSourceUrl(entry.source))
+      if (!isHostDependency(pkgName)) {
+        // pinned in quartz.lock.json like Git plugins; missing when it has no entry yet
+        if (!isNpmLockEntry(lockfile?.plugins?.[pkgName])) {
+          missing.push({
+            name: extractPluginName(entry.source),
+            source: formatSource(entry.source),
+            enabled: Boolean(entry.enabled),
+          })
+        }
+        continue
+      }
       const pkg = readEntryPackageJson(entry.source)
       npm.push({
         name: extractPluginName(entry.source),
@@ -2102,7 +2480,8 @@ function collectUntrackedEntries(pluginsJson, lockfile) {
 
 export async function handlePluginList() {
   const lockfile = readLockfile()
-  const pluginsJson = readPluginsJson()
+  const pluginsJson = await readEffectivePluginsJson()
+  if (!pluginsJson && configExtends(readPluginsJson())) return
   const { npm, missing } = collectUntrackedEntries(pluginsJson, lockfile)
   const lockEntries = Object.entries(lockfile?.plugins ?? {})
 
@@ -2129,17 +2508,42 @@ export async function handlePluginList() {
         : styleText("gray", "disabled")
 
   if (lockEntries.length > 0) {
-    console.log(styleText("bold", "Git / local plugins (quartz.lock.json):"))
+    console.log(styleText("bold", "Pinned plugins (quartz.lock.json):"))
     console.log()
   }
 
   for (const [name, entry] of lockEntries) {
-    const pluginDir = path.join(PLUGINS_DIR, name)
+    const pluginDir = path.join(PLUGINS_DIR, ...name.split("/"))
     const exists = fs.existsSync(pluginDir)
     const overriddenName = nameOverrides.get(name)
     const displayLabel = overriddenName
       ? `${overriddenName} ${styleText("gray", `(dir: ${name})`)}`
       : name
+
+    if (isNpmLockEntry(entry)) {
+      const installedVersion = installedNpmPluginVersion(name, PLUGINS_DIR)
+      const status = !installedVersion
+        ? styleText("red", "✗")
+        : installedVersion === entry.version
+          ? styleText("green", "✓")
+          : styleText("yellow", "⚡")
+      console.log(
+        `  ${status} ${styleText("bold", displayLabel)}  ${enabledLabel(overriddenName ?? name)}`,
+      )
+      console.log(`    Source: ${formatSource(entry.source)} (npm)`)
+      console.log(`    Version: ${entry.version}`)
+      if (installedVersion && installedVersion !== entry.version) {
+        console.log(
+          `    Current: ${installedVersion} (differs from lockfile — run 'npx quartz plugin install ${name}')`,
+        )
+      }
+      if (!installedVersion) console.log(`    Not on disk — run 'npx quartz plugin install'`)
+      if (entry.installedAt) {
+        console.log(`    Installed: ${new Date(entry.installedAt).toLocaleDateString()}`)
+      }
+      console.log()
+      continue
+    }
 
     if (entry.commit === "local") {
       const isLinked = exists && fs.lstatSync(pluginDir).isSymbolicLink()
@@ -2222,7 +2626,8 @@ export async function handlePluginList() {
 
 export async function handlePluginStatus() {
   const lockfile = readLockfile() ?? { version: "1.0.0", plugins: {} }
-  const pluginsJson = readPluginsJson()
+  const pluginsJson = await readEffectivePluginsJson()
+  if (!pluginsJson && configExtends(readPluginsJson())) return
   const { npm } = collectUntrackedEntries(pluginsJson, lockfile)
   if (Object.keys(lockfile.plugins).length === 0 && npm.length === 0) {
     console.log(styleText("gray", "No plugins installed"))
@@ -2239,6 +2644,19 @@ export async function handlePluginStatus() {
   )
 
   const rows = Object.entries(lockfile.plugins).map(([name, entry]) => {
+    if (isNpmLockEntry(entry)) {
+      const installedVersion = installedNpmPluginVersion(name, PLUGINS_DIR)
+      return {
+        name,
+        entry,
+        npmPinned: true,
+        exists: installedVersion !== null,
+        displayName: nameOverrides.get(name) ?? name,
+        sourceLabel: `${formatSource(entry.source)} (npm)`,
+        commitLabel: `v${entry.version}`,
+        enabled: enabledByName.get(extractPluginName(entry.source)) ?? false,
+      }
+    }
     const pluginDir = path.join(PLUGINS_DIR, name)
     const exists = fs.existsSync(pluginDir)
     const displayName = nameOverrides.get(name) ?? name
@@ -2333,6 +2751,21 @@ export async function handlePluginStatus() {
       })
     }
 
+    if (row.npmPinned) {
+      return latestNpmVersionAsync(row.name)
+        .then((latestVersion) => {
+          const status = latestVersion === row.entry.version ? "up_to_date" : "update_available"
+          const display = updateDisplay(status)
+          updateLine(index, display.label, display.text)
+          return { index, status, name: row.displayName }
+        })
+        .catch(() => {
+          const display = updateDisplay("failed")
+          updateLine(index, display.label, display.text)
+          return { index, status: "failed", name: row.displayName }
+        })
+    }
+
     return lsRemote(row.entry)
       .then(({ stdout }) => {
         const latestCommit = stdout.split("\t")[0].trim()
@@ -2370,13 +2803,13 @@ export async function handlePluginStatus() {
     console.log(
       styleText(
         "gray",
-        "\nnpm plugins are versioned by package.json — update them with 'npx quartz upgrade' or 'npm update'.",
+        "\nnpm plugins in package.json are versioned there — update them with 'npx quartz upgrade' or 'npm update'.",
       ),
     )
   }
 
   if (updatesAvailable.length === 0 && failedChecks.length === 0) {
-    console.log(styleText("green", "\n✓ All Git plugins up to date"))
+    console.log(styleText("green", "\n✓ All pinned plugins up to date"))
     return
   }
 
@@ -2459,7 +2892,23 @@ export async function handlePluginDoctor({ verbose = false, fix = false } = {}) 
     report("info", null, `using ${configLabel} (no quartz.config.yaml yet)`)
   }
 
-  if (!Array.isArray(config.data?.plugins)) {
+  // With `extends`, check the merged configuration (what the build loads); --fix still edits
+  // only this file.
+  const extending = configExtends(config.data)
+  const effectiveOf = async (data) => (extending ? resolveEffectiveConfig(data, config.path) : data)
+  let effective
+  try {
+    effective = await effectiveOf(config.data)
+  } catch (err) {
+    report("error", configLabel, `extends: ${String(err?.message ?? err)}`)
+    markFailed()
+    return
+  }
+  if (extending) {
+    report("info", null, `${configLabel} uses extends; checking the merged configuration`)
+  }
+
+  if (!Array.isArray(effective?.plugins)) {
     report("error", configLabel, "`plugins` must be a list")
     markFailed()
     return
@@ -2474,6 +2923,7 @@ export async function handlePluginDoctor({ verbose = false, fix = false } = {}) 
     for (const change of changes) console.log(styleText("green", `✓ ${change}`))
     console.log()
     config.data = migrated
+    effective = await effectiveOf(migrated)
   } else {
     for (const { name, key } of migrations) {
       report(
@@ -2487,12 +2937,14 @@ export async function handlePluginDoctor({ verbose = false, fix = false } = {}) 
     }
   }
   const absorbed = new Set(
-    migrations.filter((m) => m.name !== "note-properties").map((m) => m.entry),
+    findBuiltinMigrations(effective)
+      .filter((m) => m.name !== "note-properties")
+      .map((m) => m.entry),
   )
-  const plugins = config.data.plugins.filter((entry) => !absorbed.has(entry))
+  const plugins = effective.plugins.filter((entry) => !absorbed.has(entry))
 
   const lockfile = readLockfile()
-  if (fs.existsSync(LOCKFILE_PATH) && !lockfile) {
+  if (fs.existsSync(getLockfilePath()) && !lockfile) {
     report(
       "error",
       "quartz.lock.json",
@@ -2566,14 +3018,55 @@ export async function handlePluginDoctor({ verbose = false, fix = false } = {}) 
 
     const pluginDir = resolvePluginDir(entry.source)
     if (parsed.npmPackage) {
-      if (!fs.existsSync(path.join(pluginDir, "package.json"))) {
-        report(
-          enabled ? "error" : "info",
-          label,
-          "npm package is not installed",
-          `Run 'npm install' (or 'npm install ${parsed.name}' if it is not in package.json).`,
-        )
-        return
+      const pkgName = npmPackageName(getSourceUrl(entry.source))
+      const pin = lockfile?.plugins?.[pkgName]
+      if (isHostDependency(pkgName)) {
+        if (isNpmLockEntry(pin)) {
+          report(
+            "warning",
+            label,
+            "is in package.json and also pinned in quartz.lock.json; package.json versions it",
+            `Run 'npx quartz plugin install ${pkgName}' to remove the unused pin.`,
+          )
+        }
+        if (!fs.existsSync(path.join(pluginDir, "package.json"))) {
+          report(
+            enabled ? "error" : "info",
+            label,
+            "npm package is not installed",
+            "Run 'npm install'.",
+          )
+          return
+        }
+      } else {
+        // pinned in quartz.lock.json, installed into .quartz/plugins/@scope/name
+        const installedVersion = installedNpmPluginVersion(pkgName, PLUGINS_DIR)
+        if (!isNpmLockEntry(pin)) {
+          if (enabled) {
+            report(
+              "warning",
+              label,
+              "not pinned in quartz.lock.json — the build installs the latest version",
+              "Run 'npx quartz plugin install --from-config' and commit quartz.lock.json.",
+            )
+          }
+          if (!installedVersion) return
+        } else if (!installedVersion) {
+          report(
+            enabled ? "error" : "info",
+            label,
+            `npm package is not installed (quartz.lock.json pins ${pin.version})`,
+            "Run 'npx quartz plugin install'.",
+          )
+          return
+        } else if (installedVersion !== pin.version) {
+          report(
+            "warning",
+            label,
+            `${installedVersion} is installed but quartz.lock.json pins ${pin.version}`,
+            `Run 'npx quartz plugin install ${pkgName}' to install the pinned version.`,
+          )
+        }
       }
     } else {
       gitPluginCount++
@@ -2639,7 +3132,7 @@ export async function handlePluginDoctor({ verbose = false, fix = false } = {}) 
         enabled ? "error" : "info",
         label,
         "has no built entry point (dist/ missing)",
-        parsed.npmPackage
+        parsed.npmPackage && isHostDependency(npmPackageName(getSourceUrl(entry.source)))
           ? "Reinstall it with 'npm install'."
           : `Run 'npx quartz plugin install ${parsed.name}' to build it.`,
       )
@@ -2669,7 +3162,7 @@ export async function handlePluginDoctor({ verbose = false, fix = false } = {}) 
         // satisfied by the built-in: its entries were absorbed above.
         const builtinKey = builtinKeyFor(dep)
         if (builtinKey) {
-          const builtin = describeBuiltins(config.data.configuration).find(
+          const builtin = describeBuiltins(effective.configuration).find(
             (b) => b.key === builtinKey,
           )
           if (builtin && !builtin.enabled) {
@@ -2717,7 +3210,11 @@ export async function handlePluginDoctor({ verbose = false, fix = false } = {}) 
     const configured = new Set(
       plugins.flatMap((e) => {
         try {
-          return [parseGitSource(e.source).name]
+          const parsed = parseGitSource(e.source)
+          // npm pins are keyed by package name, also when the config renames the plugin
+          return parsed.npmPackage
+            ? [parsed.name, npmPackageName(getSourceUrl(e.source))]
+            : [parsed.name]
         } catch {
           return []
         }
@@ -2771,10 +3268,23 @@ export async function handlePluginPrune({ dryRun = false } = {}) {
     return
   }
 
-  const pluginsJson = readPluginsJson()
+  // plugins of the merged configuration: a plugin from an `extends` base is not an orphan
+  const pluginsJson = await readEffectivePluginsJson()
+  if (!pluginsJson && configExtends(readPluginsJson())) {
+    console.log(styleText("red", "✗ Not pruning: the configuration could not be resolved."))
+    markFailed()
+    return
+  }
   const configuredNames = new Set(
     (pluginsJson?.plugins ?? []).map((entry) => extractPluginName(entry.source)),
   )
+  // npm pins are keyed by package name, also when the config gives the plugin another name
+  for (const entry of pluginsJson?.plugins ?? []) {
+    try {
+      if (parseGitSource(entry.source).npmPackage)
+        configuredNames.add(npmPackageName(getSourceUrl(entry.source)))
+    } catch {}
+  }
 
   const orphans = Object.keys(lockfile.plugins).filter((name) => !configuredNames.has(name))
 
@@ -2800,7 +3310,9 @@ export async function handlePluginPrune({ dryRun = false } = {}) {
 
     console.log(styleText("cyan", `→ Removing ${name}...`))
 
-    if (fs.existsSync(pluginDir)) {
+    if (isNpmLockEntry(lockfile.plugins[name])) {
+      removeNpmPlugin(name, PLUGINS_DIR)
+    } else if (fs.existsSync(pluginDir)) {
       fs.rmSync(pluginDir, { recursive: true })
     }
 
