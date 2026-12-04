@@ -133,13 +133,16 @@
           padding 0.1s cubic-bezier(0.02, 0.01, 0.47, 1);
         overflow-y: clip;
         height: 0;
-        margin-bottom: 0;
-        margin-top: 0;
-        padding-bottom: 0;
-        padding-top: 0;
+        // !important: a site's custom.scss is outside the quartz-base layer, so margins it sets
+        // (headings, paragraphs) would otherwise win and keep a folded callout open; a layered
+        // !important beats them, and the transitions still run
+        margin-bottom: 0 !important;
+        margin-top: 0 !important;
+        padding-bottom: 0 !important;
+        padding-top: 0 !important;
       }
       & > :first-child {
-        margin-top: -1rem;
+        margin-top: -1rem !important;
       }
     }
   }
