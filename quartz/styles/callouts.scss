@@ -125,6 +125,12 @@
       transform: rotateZ(-90deg);
     }
 
+    // Folding the children alone isn't enough: a site's custom.scss is outside the quartz-base
+    // layer, so margins it sets on them (headings, paragraphs) win and would keep their height.
+    & > .callout-content {
+      height: 0;
+    }
+
     .callout-content {
       & > * {
         transition:
