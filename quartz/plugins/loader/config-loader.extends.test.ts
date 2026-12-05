@@ -92,6 +92,7 @@ layout:
       "BasesTransformer",
       "Description",
       "Links",
+      "ShortPermalinks",
       "Latex",
       "EncryptedPages",
     ])
@@ -107,6 +108,7 @@ layout:
       "Favicon",
       "CNAME",
       "Fonts",
+      "ShortPermalinksCheck",
       "EncryptedContentIndex",
       "PageTypeDispatcher",
     ])

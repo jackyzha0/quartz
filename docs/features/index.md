@@ -32,6 +32,7 @@ Quartz comes with a wide variety of features out of the box. Most features are p
 - [[popover previews]] — Hover previews for internal links
 - [[StackedPages|stacked pages]] — Open linked notes as binder-style stacked tabs for tracing note connections
 - [[EncryptedPages|encrypted pages]] — Password-protect individual pages with client-side encryption
+- [[ShortPermalinks|short links]] — Short addresses like `/s/k3x9a2bq` that redirect to a note, with a copy button
 
 ## Appearance & Reading
 

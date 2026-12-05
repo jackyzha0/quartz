@@ -135,6 +135,13 @@ plugins:
       display: all
   - source: "@quartz-community/alias-redirects"
     enabled: true
+  - source: "@quartz-community/short-permalinks"
+    enabled: true
+    options:
+      optIn: true
+    layout:
+      position: beforeBody
+      priority: 25
   - source: "@quartz-community/favicon"
     enabled: true
   - source: "@quartz-community/og-image"
