@@ -1,5 +1,17 @@
 # @jackyzha0/quartz
 
+## 5.5.0
+
+### Minor Changes
+
+- 1a1252c: Short links (`/s/<id>`) with the new [short-permalinks](https://github.com/quartz-community/short-permalinks) plugin. It's enabled in opt-in mode: a note gets a short link and a "Copy short link" button with `shortlink: true` in its frontmatter, so existing sites don't change. The blog template gives every post one.
+
+### Patch Changes
+
+- abe1887: A folded callout is only as tall as its title again when the site's `custom.scss` sets margins on headings or paragraphs; those margins used to keep the folded content's height.
+- fdc0d08: `npx quartz sync` keeps the notes it pulls in. On a second computer, notes added elsewhere were deleted again right after the pull and showed up as deleted files. A `content` folder that links to a vault is still set aside during the pull, as before.
+- d68ad71: Sized images (`![[image.png|200]]`) keep their size again when a theme is enabled (`@quartz-themes/core` 3.3.0). The update also brings themes from the Obsidian theme archive and keeps numbered code lines unwrapped, as in Quartz.
+
 ## 5.4.2
 
 ### Patch Changes
