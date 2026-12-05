@@ -29,8 +29,8 @@ These correspond to following parts of the page:
 | Layout                          | Preview                             |
 | ------------------------------- | ----------------------------------- |
 | Desktop (width > 1200px)        | ![[quartz-layout-desktop.png\|800]] |
-| Tablet (800px < width < 1200px) | ![[quartz-layout-tablet.png\|800]]  |
-| Mobile (width < 800px)          | ![[quartz-layout-mobile.png\|800]]  |
+| Tablet (800px < width ≤ 1200px) | ![[quartz-layout-tablet.png\|800]]  |
+| Mobile (width ≤ 800px)          | ![[quartz-layout-mobile.png\|800]]  |
 
 > [!note]
 > There are two additional layout fields that are _not_ shown in the above diagram.
@@ -300,9 +300,9 @@ Quartz has different layouts depending on the width the screen viewing the websi
 
 The breakpoints for layouts can be configured in `variables.scss`.
 
-- `mobile`: screen width below this size will use mobile layout.
-- `desktop`: screen width above this size will use desktop layout.
-- Screen width between `mobile` and `desktop` width will use the tablet layout.
+- `mobile`: screens up to this width (inclusive) use the mobile layout.
+- `desktop`: screens wider than this use the desktop layout.
+- Screens wider than `mobile`, up to `desktop` (inclusive), use the tablet layout.
 
 ```scss
 $breakpoints: (

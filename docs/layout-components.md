@@ -133,8 +133,8 @@ Available `display` values:
 | Value          | Description                                                                 |
 | -------------- | --------------------------------------------------------------------------- |
 | `all`          | Visible on all screen sizes (default)                                       |
-| `mobile-only`  | Only visible below the `mobile` breakpoint (800px by default)               |
-| `desktop-only` | Hidden below the `mobile` breakpoint (visible on tablet and desktop widths) |
+| `mobile-only`  | Only visible up to the `mobile` breakpoint (800px by default)               |
+| `desktop-only` | Hidden up to the `mobile` breakpoint (visible on tablet and desktop widths) |
 
 Any other value is ignored with a build warning.
 
