@@ -2,19 +2,23 @@
 
 /**
  * Layout breakpoints
- * $mobile: screen width below this value will use mobile styles
- * $desktop: screen width above this value will use desktop styles
- * Screen width between $mobile and $desktop width will use the tablet layout.
+ * $mobile: screen widths up to and including this value use mobile styles
+ * $desktop: screen widths above this value use desktop styles
+ * Screen widths above $mobile, up to and including $desktop, use the tablet layout.
  * assuming mobile < desktop
+ *
+ * The three queries don't overlap: at exactly 800px or 1200px only one layout applies
+ * (jackyzha0/quartz#2766). Plugins' own `(max-width: 800px)` rules match $mobile. The range
+ * syntax is lowered for older browsers when the stylesheet is built (lightningcss).
  */
 $breakpoints: (
   mobile: 800px,
   desktop: 1200px,
 );
 
-$mobile: "(max-width: #{map.get($breakpoints, mobile)})";
-$tablet: "(min-width: #{map.get($breakpoints, mobile)}) and (max-width: #{map.get($breakpoints, desktop)})";
-$desktop: "(min-width: #{map.get($breakpoints, desktop)})";
+$mobile: "(width <= #{map.get($breakpoints, mobile)})";
+$tablet: "(#{map.get($breakpoints, mobile)} < width <= #{map.get($breakpoints, desktop)})";
+$desktop: "(width > #{map.get($breakpoints, desktop)})";
 
 $pageWidth: #{map.get($breakpoints, mobile)};
 $sidePanelWidth: 320px; //380px;
