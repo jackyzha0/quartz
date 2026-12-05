@@ -779,6 +779,14 @@ export async function handleRestore(argv) {
   await popContentFolder(contentFolder)
 }
 
+async function isSymlink(fp) {
+  try {
+    return (await fs.promises.lstat(fp)).isSymbolicLink()
+  } catch {
+    return false
+  }
+}
+
 /**
  * Handles `npx quartz sync`
  * @param {*} argv arguments for `sync`
@@ -818,7 +826,12 @@ export async function handleSync(argv) {
     }
   }
 
-  await stashContentFolder(contentFolder)
+  // A content folder that links elsewhere (an Obsidian vault) is set aside while pulling and put
+  // back afterwards: the pull writes the committed notes in its place. A real folder stays, so
+  // the notes the pull brings in (from another computer) are kept; `git pull --autostash` keeps
+  // uncommitted changes.
+  const setAside = await isSymlink(contentFolder)
+  if (setAside) await stashContentFolder(contentFolder)
 
   if (argv.pull) {
     console.log(
@@ -831,12 +844,12 @@ export async function handleSync(argv) {
         styleText("red", "An error occurred while pulling updates from your repository.") +
           "\nCheck your network connection and git credentials.",
       )
-      await popContentFolder(contentFolder)
+      if (setAside) await popContentFolder(contentFolder)
       return
     }
   }
 
-  await popContentFolder(contentFolder)
+  if (setAside) await popContentFolder(contentFolder)
   if (argv.push) {
     console.log("Pushing your changes")
     const currentBranch = execSync("git rev-parse --abbrev-ref HEAD").toString().trim()
