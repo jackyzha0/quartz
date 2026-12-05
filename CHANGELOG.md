@@ -1,5 +1,37 @@
 # @jackyzha0/quartz
 
+## 5.5.0
+
+### Minor Changes
+
+- 1a1252c: Short links (`/s/<id>`) with the new [short-permalinks](https://github.com/quartz-community/short-permalinks) plugin. It's enabled in opt-in mode: a note gets a short link and a "Copy short link" button with `shortlink: true` in its frontmatter, so existing sites don't change. The blog template gives every post one.
+
+### Patch Changes
+
+- abe1887: A folded callout is only as tall as its title again when the site's `custom.scss` sets margins on headings or paragraphs; those margins used to keep the folded content's height.
+- 64c2f87: The end-of-build note about links to pages that aren't on the site no longer lists links such as `[[tags/plugin]]` whose page is an index page (`tags/plugin/index`, for a tag with child tags or a folder note). Those links work.
+- ee7b8f8: More plugin updates:
+
+  - canvas-page 1.2.0: `enableInteraction` applies to embedded canvases and popover previews, and a word after `|` sets it for one embed (`![[board.canvas|static]]`, `|interactive`); a canvas page can always be panned and zoomed. Opening the canvas page's sidebar narrows the canvas instead of pushing it off the screen. Text nodes no longer show a blank line between paragraphs. (obsidian-plugin-excalidraw 1.2.0, used by the obsidian and ttrpg templates, works the same way for drawings, and `enableInteraction: false` now works.)
+  - obsidian-flavored-markdown 2.5.6: `.avif` images embed as images, and folded callouts open in the search preview and in popovers.
+  - graph 1.0.11: the graph keeps its colours in browsers that block reading canvas data (hardened Firefox).
+  - comments 1.1.0: the new `optIn` option shows comments only on pages with `comments: true`, and `property` reads another frontmatter key.
+  - description 1.0.4: words in raw HTML tables and around `<br>` no longer run together in search and descriptions.
+
+- ee6b252: Plugin updates:
+
+  - og-image 1.3.0: social images are generated several at a time (about 3.5× faster on large sites), and the new `imageFormat: jpeg` option writes JPEG images for sites shared where WebP isn't accepted.
+  - alias-redirects 1.0.7: an alias too long for a file name is skipped with a warning instead of stopping all redirects. While serving, neither og-image nor alias-redirects writes files for notes your filters don't publish any more.
+  - explorer 1.2.6: the mobile explorer no longer flashes open on page load, and the folder holding the current page opens also when the page has a `permalink` outside that folder.
+  - note-properties 1.3.0: long tags wrap inside their pill as in Obsidian instead of widening the page, and the new `maxValueHeight` option (lines, such as `2`, or a CSS length) makes taller property values scroll inside their row.
+  - tag-page 1.1.0 and folder-page 1.1.6: a note at `content/tags/<tag>.md` gives the page of a nested tag (`tags/project/alpha.md` for `#project/alpha`) its text, also when the tag has child tags; such notes no longer get folder pages.
+  - obsidian-flavored-markdown 2.5.5: embedded SVG files render as `<img>`, as in Obsidian, so they're no longer drawn on a white box in dark mode.
+
+- be337d2: The RSS feed lists your most recent notes again on sites with folder or tag pages. Pages without a date, such as generated folder and tag pages, used to count as published at build time and could take every one of the feed's `rssLimit` places (10 by default). They now come after dated pages.
+- 1311880: short-permalinks 1.2.0: its `frontmatterKey` option is now called `property` and `hashLength` is now `idLength`, the names other plugins use. The old names still work.
+- fdc0d08: `npx quartz sync` keeps the notes it pulls in. On a second computer, notes added elsewhere were deleted again right after the pull and showed up as deleted files. A `content` folder that links to a vault is still set aside during the pull, as before.
+- d68ad71: Sized images (`![[image.png|200]]`) keep their size again when a theme is enabled (`@quartz-themes/core` 3.3.0). The update also brings themes from the Obsidian theme archive and keeps numbered code lines unwrapped, as in Quartz.
+
 ## 5.4.2
 
 ### Patch Changes
