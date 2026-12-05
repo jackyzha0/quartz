@@ -179,6 +179,17 @@ describe("unresolved links report", () => {
     assert.deepStrictEqual(findUnresolvedLinks(c, content), [])
   })
 
+  test("a link without a trailing slash finds an index page", () => {
+    const content = [
+      page("index", ["tags/plugin", "notes", "tags/plugin/missing"]),
+      page("tags/plugin/index", []),
+    ]
+    assert.deepStrictEqual(
+      findUnresolvedLinks(ctx(), content).map((u) => u.to),
+      ["notes", "tags/plugin/missing"],
+    )
+  })
+
   test("explains links to filtered pages and records one note", () => {
     recordFiltered("secret", "Drafts")
     const content = [page("index", ["secret", "missing"])]
