@@ -28,7 +28,7 @@ The Custom OG Images emitter plugin generates social media preview images for yo
 >
 > The `baseUrl` property in your [[configuration]] must be set properly for social images to work correctly, as they require absolute URLs. Without `baseUrl`, no image meta tags are emitted.
 
-Each page gets an image at `<slug>-og-image.webp`; pages with a `socialImage` in their frontmatter are skipped.
+Each page gets an image at `<slug>-og-image.webp` (`.jpg` with `imageFormat: jpeg`); pages with a `socialImage` in their frontmatter are skipped.
 
 This plugin accepts the following configuration options:
 
@@ -43,6 +43,7 @@ plugins:
       defaultTitle: Untitled
       defaultDescription: No description provided
       useGeneratedDescription: true
+      imageFormat: webp # or jpeg
 ```
 
 The options that take functions (`imageStructure`, `readingTimeText`) need the TS override approach:
@@ -69,6 +70,7 @@ ExternalPlugin.CustomOgImages({
 | `defaultTitle`            | string    | "Untitled"                  | Fallback title when a page has no title                                                                                                                           |
 | `defaultDescription`      | string    | "No description provided"   | Fallback description when a page has no description                                                                                                               |
 | `useGeneratedDescription` | boolean   | true                        | Use a generated description (the [[Description]] plugin's excerpt of the page) when the frontmatter has none. Set to `false` to show `defaultDescription` instead |
+| `imageFormat`             | string    | "webp"                      | `"webp"` or `"jpeg"`. Use `"jpeg"` for sites shared where WebP isn't accepted in `og:image` (such as Facebook).                                                   |
 | `readingTimeText`         | function  | `` `${minutes} min read` `` | Formats the reading time shown by the built-in design (TS override only)                                                                                          |
 | `imageStructure`          | component | built-in design             | Custom component to use for image generation (TS override only)                                                                                                   |
 

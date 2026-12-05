@@ -54,6 +54,7 @@ The `note-properties` plugin accepts the following configuration options:
 - `excludedProperties`: properties to always exclude from display, whether they come from `includeAll` or `includedProperties`. Defaults to `[]`.
 - `hidePropertiesView`: hide the visual properties panel by default (it can still be shown per note, see [[#Per-note overrides]]). Defaults to `false`. To never show it, disable the plugin — frontmatter is parsed either way.
 - `collapsed`: start the panel collapsed (it can still be expanded, and set per note). Defaults to `false`.
+- `maxValueHeight`: the maximum height of each property's value, as a number of lines (`2`) or a CSS length (`"6rem"`). Taller values, such as many or long tags, scroll inside their row, with a fade where there's more. Unset by default: values take the room they need, as in Obsidian.
 
 ### Default options
 
