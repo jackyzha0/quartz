@@ -44,7 +44,7 @@ shortlink: k3x9a2bq
 
 You can also choose an ID this way (`shortlink: my-talk` gives `/s/my-talk`): letters, digits, `-` and `_`. An ID also counts as opting in. With `optIn`, any other value gives a warning and no short link.
 
-Only notes get short links: not folder or tag pages, pages generated from `.canvas` or `.base` files, or drafts. The build warns when two notes have the same ID, which is unlikely (about 1 in 50,000 for a site of 10,000 notes with the default length); give one of them an ID of its own or raise `hashLength`.
+Only notes get short links: not folder or tag pages, pages generated from `.canvas` or `.base` files, or drafts. The build warns when two notes have the same ID, which is unlikely (about 1 in 50,000 for a site of 10,000 notes with the default length); give one of them an ID of its own or raise `idLength`.
 
 ## Configuration
 
@@ -52,8 +52,8 @@ This plugin accepts the following configuration options:
 
 - `optIn`: Only notes with `shortlink: true` (or an ID) in their frontmatter get a short link. Defaults to `false` (every note), and the default configuration sets it to `true`.
 - `prefix`: Folder the short links are in: `s` gives `/s/<id>`. Defaults to `"s"`.
-- `hashLength`: Length of the generated IDs, from `4` to `32`. Changing it changes every generated ID. Defaults to `8`.
-- `frontmatterKey`: Frontmatter key that turns a note's short link on or off, or sets its ID. `""` ignores the frontmatter (not allowed with `optIn`). Defaults to `"shortlink"`.
+- `idLength`: Length of the generated IDs, from `4` to `32`. Changing it changes every generated ID. Defaults to `8`.
+- `property`: The property (frontmatter key) that turns a note's short link on or off, or sets its ID. `""` ignores the frontmatter (not allowed with `optIn`). Defaults to `"shortlink"`.
 - `showUrl`: Show the short link next to the copy button. Defaults to `false`.
 
 Set `baseUrl` in your [[configuration]] so the button copies the full address (`https://example.com/s/k3x9a2bq`).
