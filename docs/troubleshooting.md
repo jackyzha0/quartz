@@ -171,7 +171,7 @@ If `npx quartz sync` encounters merge conflicts:
 2. Run `git add .` and `git commit` to complete the merge
 3. Run `npx quartz sync --no-pull` to push
 
-If you want to start over, run `npx quartz restore` to recover your content from the cache.
+To undo the pull instead, run `git merge --abort`. Your notes are as they were before the sync.
 
 ## Development Server Issues
 
