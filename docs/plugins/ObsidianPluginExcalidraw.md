@@ -31,7 +31,7 @@ Supported:
 
 This plugin accepts the following configuration options:
 
-- `enableInteraction`: Whether to enable pan and zoom (drag, scroll wheel, and zoom buttons). Defaults to `true`.
+- `enableInteraction`: Whether embedded drawings (`![[drawing.excalidraw]]`) and popover previews can be panned and zoomed (drag, scroll wheel, and zoom buttons); `false` shows them as still images, with embedded notes and links still clickable. A drawing page always can. One embed can differ with a word after `|`: `![[drawing.excalidraw|static]]` or `![[drawing.excalidraw|interactive]]`. Defaults to `true`.
 - `darkMode`: `"auto"` (follows the site's light/dark mode), `"light"` or `"dark"`. Defaults to `"auto"`.
 - `exportPadding`: Padding around the drawing, in pixels. Defaults to `20`.
 

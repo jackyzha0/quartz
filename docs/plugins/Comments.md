@@ -21,6 +21,8 @@ See [[features/comments|Comments]] for setup instructions.
 This plugin accepts the following configuration options:
 
 - `provider`: The comment provider to use. Defaults to `giscus`, the only supported provider.
+- `optIn`: Only show comments on pages whose frontmatter sets `comments: true`. Defaults to `false`: every page has comments unless it sets `comments: false`.
+- `property`: The frontmatter property that turns a page's comments on or off. Defaults to `comments`.
 - `options`: Provider-specific options. `repo`, `repoId`, `category` and `categoryId` are **required**; get them from the [Giscus site](https://giscus.app/).
   - `repo`: The GitHub repository to use for comments (`owner/name`).
   - `repoId`: The ID of the GitHub repository.

@@ -182,3 +182,5 @@ title: Comments disabled here!
 comments: false
 ---
 ```
+
+To show comments only on the pages you choose, set the plugin option `optIn: true` (next to `provider`). Pages then need `comments: true` in their frontmatter. The `property` option reads another frontmatter key instead of `comments`.

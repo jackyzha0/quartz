@@ -17,7 +17,7 @@ This plugin is a page type plugin that renders [JSON Canvas](https://jsoncanvas.
 
 This plugin accepts the following configuration options:
 
-- `enableInteraction`: Whether to enable pan and zoom interaction on the canvas. Default: `true{:ts}`.
+- `enableInteraction`: Whether embedded canvases (`![[board.canvas]]`) and popover previews can be panned and zoomed; `false` also hides their zoom buttons. A canvas page always can. One embed can differ with a word after `|`: `![[board.canvas|static]]` or `![[board.canvas|interactive]]` (Obsidian ignores it). Default: `true{:ts}`.
 - `initialZoom`: The initial zoom level when the canvas is first displayed. Default: `1{:ts}`.
 - `minZoom`: The minimum zoom level allowed when zooming out. Default: `0.1{:ts}`.
 - `maxZoom`: The maximum zoom level allowed when zooming in. Default: `5{:ts}`.
@@ -32,7 +32,7 @@ The canvas-page plugin provides its own `"canvas"` page frame via the [[layout#P
 - Provides a **togglable left sidebar** that slides in from the left edge. This is the only layout slot available — it renders the same components as the `left` sidebar on content pages (e.g., Explorer, Search, Page Title).
 - The sidebar toggle button (hamburger/close icon) is positioned in the top-left corner.
 - Canvas controls (zoom in, zoom out, reset) are positioned on the right side.
-- On mobile, the sidebar overlays the canvas rather than pushing it aside.
+- On larger screens, opening the sidebar narrows the canvas, which fits itself to the remaining space unless you moved it. On mobile, the sidebar overlays the canvas.
 
 Users can override this frame via `quartz.config.yaml` if needed:
 
