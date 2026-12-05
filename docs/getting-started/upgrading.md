@@ -28,6 +28,31 @@ npx quartz plugin install --latest
 
 See the [[upgrade|CLI reference for upgrade]] for more details on available flags.
 
+## Upgrading from 5.4 to 5.5
+
+```bash
+npx quartz upgrade
+npx quartz plugin install --latest
+```
+
+### Changes you may notice
+
+- **Short links** ([[ShortPermalinks]]) are in the default configuration, in opt-in mode: nothing changes until a note has `shortlink: true` in its frontmatter. Sites using `extends: default` get the plugin with the upgrade; to add it to a configuration without `extends`, run `npx quartz plugin add @quartz-community/short-permalinks` (see [[ShortPermalinks]] for opt-in mode). If your notes already use a `shortlink` property for something else, values other than `true` or a valid ID are ignored with a warning.
+- **Canvas and Excalidraw pages can always be panned and zoomed.** `enableInteraction: false` ([[CanvasPage]], [[ObsidianPluginExcalidraw]]) now applies to embedded canvases and drawings, and to popover previews; before, it also froze the pages themselves (and had no effect on drawings).
+- **Embedded SVG files are `<img>` elements**, as in Obsidian, instead of `<object>`. Scripts and links inside an embedded SVG no longer run, and styles in `custom.scss` that target `object` need to target `img`.
+- **`content/tags/<tag>/index.md`** is rendered as the tag's page (with its listing) by [[TagPage]], not as a folder page, and notes under `content/tags/` no longer get folder pages.
+- **The RSS feed** puts pages without a date (generated folder and tag pages, undated notes) after dated pages, so `rssLimit` counts your most recent notes.
+- **Canvas text nodes** rendered with the site's Markdown plugins no longer show a blank line between paragraphs, headings and list items.
+
+### New options
+
+- [[CustomOgImages]]: `imageFormat` (`webp` or `jpeg`).
+- [[Frontmatter#Properties panel plugin (note-properties)|NoteProperties]]: `maxValueHeight`.
+- [[Comments]]: `optIn` and `property`.
+- [[CanvasPage]] and [[ObsidianPluginExcalidraw]]: the `|static` and `|interactive` embed flags.
+
+See [[whats-new#New in 5.5|What's new in 5.5]].
+
 ## Upgrading from 5.4.0 to 5.4.1
 
 5.4.1 is a patch release. Upgrade as usual:
