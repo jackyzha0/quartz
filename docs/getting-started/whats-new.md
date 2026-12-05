@@ -7,6 +7,20 @@ aliases:
 
 Quartz 5 is a ground-up rearchitecture of Quartz focused on extensibility, performance, and Obsidian compatibility. If you're coming from v4, see [[migrating|Migrating to Quartz 5]] for the upgrade path.
 
+## New in 5.5
+
+Upgrading from 5.4? See [[getting-started/upgrading#Upgrading from 5.4 to 5.5|Upgrading from 5.4 to 5.5]].
+
+- **Short links** — the [[ShortPermalinks]] plugin gives a note a short address (`/s/k3x9a2bq`) and a "Copy short link" button. An ID can be set in the frontmatter, for example to keep a note's short link after it moved. It's in the default configuration in opt-in mode: only notes with `shortlink: true` in their frontmatter get one, so existing sites don't change. The `blog` template gives every post one.
+- **Notes for nested tags** — a note at `content/tags/<tag>.md` gives the page of `#<tag>` its text, title and `cssclasses`, also for nested tags (`tags/project/alpha.md` for `#project/alpha`) and tags with child tags. See [[TagPage]].
+- **Static or interactive embeds** — `enableInteraction` of [[CanvasPage]] and [[ObsidianPluginExcalidraw]] applies to embedded canvases and drawings, and one embed can differ with a word after `|`: `![[board.canvas|static]]` or `![[board.canvas|interactive]]`. Canvas and drawing pages can always be panned and zoomed, and their sidebar no longer pushes part of the canvas off the screen.
+- **Social images** — [[CustomOgImages]] generates several images at a time (about 3.5× faster on large sites), and `imageFormat: jpeg` writes JPEG images for sites shared where WebP isn't accepted.
+- **Properties panel** — long tags wrap inside their pill as in Obsidian, and `maxValueHeight` makes tall property values scroll inside their row. See [[Frontmatter#Properties panel plugin (note-properties)|NoteProperties]].
+- **Comments on chosen pages** — [[Comments]]: with `optIn: true`, only pages with `comments: true` get a comment section.
+- **Closer to Obsidian** — embedded SVG files render as images (no white box in dark mode), `.avif` images embed, and folded callouts open in the search preview and in popovers ([[ObsidianFlavoredMarkdown]]).
+- **RSS feed** — lists your most recent notes again on sites with folder or tag pages; pages without a date come after dated ones. See [[RSS Feed]].
+- **Fixes** — `npx quartz sync` keeps the notes it pulls in; sized images (`![[image.png|200]]`) keep their size with an Obsidian theme ([[ThemesCore]] 3.3); a folded callout is only as tall as its title when `custom.scss` sets margins; the graph keeps its colours in browsers that block reading canvas data; the mobile explorer no longer flashes open on page load; an alias too long for a file name no longer stops all redirects; words in raw HTML tables no longer run together in search.
+
 ## New in 5.4
 
 Upgrading from 5.3? See [[getting-started/upgrading#Upgrading from 5.3 to 5.4|Upgrading from 5.3 to 5.4]].
@@ -16,6 +30,7 @@ Upgrading from 5.3? See [[getting-started/upgrading#Upgrading from 5.3 to 5.4|Up
 - **npm plugins in the lockfile** — npm plugins you add are pinned in `quartz.lock.json` (version and integrity) like Git plugins, instead of being written into Quartz's `package.json`, so upgrades don't conflict with them. See [[cli/plugin]].
 - **Config and lockfile together** — `quartz.lock.json` is read and written next to the config, and every `npx quartz plugin` command takes `--config` / `-C`, so a site's repository can hold its content, config and lockfile while Quartz is checked out elsewhere. See [[cli/build#Custom config file]].
 - **5.4.1** — links resolve as in Obsidian in more cases (`./` links, several notes with the same name), and popovers are placed correctly with Obsidian themes. See [[getting-started/upgrading#Upgrading from 5.4.0 to 5.4.1|Upgrading from 5.4.0 to 5.4.1]].
+- **5.4.2** — links resolve by file path before permalinks, as in Obsidian; `configuration.fonts.fontOrigin: local` loads no fonts; and under `npx quartz build --serve`, changing a note's `permalink` or `aliases` moves the page on the next rebuild, and `--baseDir` keeps links under the base path.
 
 ## New in 5.3
 
