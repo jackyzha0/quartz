@@ -236,7 +236,11 @@ function generateSiteMap(cfg: GlobalConfiguration, idx: ContentIndexMap): string
   return `<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">${urls}</urlset>`
 }
 
-function generateRSSFeed(cfg: GlobalConfiguration, idx: ContentIndexMap, limit?: number): string {
+export function generateRSSFeed(
+  cfg: GlobalConfiguration,
+  idx: ContentIndexMap,
+  limit?: number,
+): string {
   const base = cfg.baseUrl ?? ""
   const pageTitle = cfg.pageTitle ?? ""
   const createURLEntry = (slug: SimpleSlug, content: ContentDetails): string => `<item>
@@ -247,11 +251,18 @@ function generateRSSFeed(cfg: GlobalConfiguration, idx: ContentIndexMap, limit?:
     <pubDate>${content.date?.toUTCString()}</pubDate>
   </item>`
 
+  // Pages without a date of their own (generated folder and tag pages, undated notes) carry the
+  // build time, which is newer than every real date: sort them after dated pages, so they don't
+  // fill the feed's `rssLimit` slots. A site without any dates still gets a feed.
+  const ownDate = (c: ContentDetails) =>
+    c.date && !buildTimeDates.has(c.date) ? c.date : undefined
   const items = Array.from(idx)
     .sort(([_, f1], [__, f2]) => {
-      if (f1.date && f2.date) return f2.date.getTime() - f1.date.getTime()
-      if (f1.date && !f2.date) return -1
-      if (!f1.date && f2.date) return 1
+      const d1 = ownDate(f1)
+      const d2 = ownDate(f2)
+      if (d1 && d2) return d2.getTime() - d1.getTime()
+      if (d1 && !d2) return -1
+      if (!d1 && d2) return 1
       return f1.title.localeCompare(f2.title)
     })
     .map(([slug, content]) => createURLEntry(simplifySlug(slug), content))

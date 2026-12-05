@@ -37,6 +37,7 @@ import {
   applyContentIndexExtensions,
   buildContentIndex,
   contentIndexOptions,
+  generateRSSFeed,
   prepareContentIndex,
   serializeContentIndex,
 } from "./contentIndex"
@@ -868,6 +869,29 @@ describe("content index built-in", () => {
     // pages without a date keep the build-time stand-in for RSS, but not in the JSON
     assert.ok(idx.get("undated" as FullSlug)!.date instanceof Date)
     assert.ok(!("date" in json.undated))
+  })
+
+  test("RSS lists dated pages before undated ones (folder and tag pages)", () => {
+    const dated = (slug: string, iso: string) =>
+      page(slug, { defaultDateType: "created", dates: { created: new Date(iso) } })
+    const cfg = { baseUrl: "example.com", pageTitle: "Site", locale: "en-US" } as never
+    const titles = (xml: string) => [...xml.matchAll(/<item>\s*<title>([^<]*)</g)].map((m) => m[1])
+    const idx = buildContentIndex(ctxWith([]), [
+      page("tags/t"),
+      dated("old", "2023-01-01T00:00:00.000Z"),
+      page("folder/index"),
+      dated("new", "2025-01-01T00:00:00.000Z"),
+    ])
+    assert.deepStrictEqual(titles(generateRSSFeed(cfg, idx, 2)), ["NEW", "OLD"])
+    assert.deepStrictEqual(titles(generateRSSFeed(cfg, idx)), [
+      "NEW",
+      "OLD",
+      "FOLDER/INDEX",
+      "TAGS/T",
+    ])
+    // a site without dates still gets a feed
+    const undated = buildContentIndex(ctxWith([]), [page("b"), page("a")])
+    assert.deepStrictEqual(titles(generateRSSFeed(cfg, undated)), ["A", "B"])
   })
 
   test("dateFromFrontmatter marks dates set in frontmatter for the configured type", () => {
