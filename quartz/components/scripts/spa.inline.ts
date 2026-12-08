@@ -68,6 +68,11 @@ function stopLoading() {
 // positions came out wrong. Each entry keeps its own `scrollY` in `history.state`.
 history.scrollRestoration = "manual"
 let renderedPath = window.location.pathname
+
+// The head elements Quartz rendered (the first page's, then each swapped-in page's). Navigation
+// replaces only these: elements a browser extension or another script added to the head stay
+// (#2770). Elements marked `data-persist` stay as well.
+const ownHeadElements = new WeakSet<Element>(document.head.children)
 let saveTimer: ReturnType<typeof setTimeout> | undefined
 
 // Each entry the router creates gets a key, so a position that was still waiting to be saved
@@ -207,10 +212,14 @@ async function _navigate(url: URL, isBack: boolean = false) {
   }
 
   // now, patch head, re-executing scripts
-  const elementsToRemove = document.head.querySelectorAll(":not([data-persist])")
-  elementsToRemove.forEach((el) => el.remove())
-  const elementsToAdd = html.head.querySelectorAll(":not([data-persist])")
-  elementsToAdd.forEach((el) => document.head.appendChild(el))
+  for (const el of Array.from(document.head.children)) {
+    if (ownHeadElements.has(el) && !el.hasAttribute("data-persist")) el.remove()
+  }
+  for (const el of Array.from(html.head.children)) {
+    if (el.hasAttribute("data-persist")) continue
+    ownHeadElements.add(el)
+    document.head.appendChild(el)
+  }
 
   // delay setting the url until now
   // at this point everything is loaded so changing the url should resolve to the correct addresses
