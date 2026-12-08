@@ -1,5 +1,13 @@
 # @jackyzha0/quartz
 
+## 5.5.1
+
+### Patch Changes
+
+- c6a2651: Analytics: Matomo no longer counts the first page twice, and Tinylytics uses its current script, which counts navigations itself, instead of the legacy embed plus Quartz's own navigation handler.
+- 304d5e1: At exactly 1200px wide, the page no longer mixes the tablet and desktop layouts (the tablet grid with the right sidebar as a desktop column), and at exactly 800px only the mobile layout applies (#2766). The layout queries shared their boundary widths: now mobile is up to 800px, tablet from 801px up to 1200px, and desktop from 1201px.
+- 6c26b3e: SPA navigation no longer removes elements that a browser extension or another script added to the page's `<head>`: only the head elements Quartz rendered are replaced (#2770).
+
 ## 5.5.0
 
 ### Minor Changes
