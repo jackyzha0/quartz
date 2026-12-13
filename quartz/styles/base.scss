@@ -198,12 +198,14 @@ a {
       font-size: 2rem;
     }
 
-    & li:has(> input[type="checkbox"]) {
+    & li:has(> input[type="checkbox"]),
+    & li:has(> p:first-of-type > input[type="checkbox"]) {
       list-style-type: none;
       padding-left: 0;
     }
 
-    & li:has(> input[type="checkbox"]:checked) {
+    & li:has(> input[type="checkbox"]:checked),
+    & li:has(> p:first-of-type > input[type="checkbox"]:checked) > p {
       text-decoration: line-through;
       text-decoration-color: var(--gray);
       color: var(--gray);
