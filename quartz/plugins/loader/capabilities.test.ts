@@ -99,6 +99,13 @@ describe("checkCapabilities", () => {
     assert.match(noSpa.warnings[0], /event "prenav"/)
   })
 
+  test("core provides the popover event unless popovers are off", () => {
+    const p: CapabilityPlugin = { name: "p", capabilities: { requires: { events: ["popover"] } } }
+    assert.deepStrictEqual(checkCapabilities([p], { core: coreCapabilities() }).warnings, [])
+    const off = checkCapabilities([p], { core: coreCapabilities({ enablePopovers: false }) })
+    assert.match(off.warnings[0], /event "popover"/)
+  })
+
   test("a plugin can satisfy its own requirement", () => {
     const p: CapabilityPlugin = {
       name: "p",

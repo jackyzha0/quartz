@@ -89,6 +89,7 @@ export interface CapabilityReport {
  */
 export function coreCapabilities(configuration?: {
   enableSPA?: boolean
+  enablePopovers?: boolean
   prefetch?: string | boolean
 }): CapabilityList {
   const prefetch = configuration?.prefetch !== "off" && configuration?.prefetch !== false
@@ -106,8 +107,13 @@ export function coreCapabilities(configuration?: {
       "quartzStaticUrl",
       ...(prefetch ? ["quartzPrefetch"] : []),
     ],
-    // componentResources.ts dispatches "nav" in both modes; spa.inline.ts adds "prenav"
-    events: configuration?.enableSPA === false ? ["nav"] : ["nav", "prenav"],
+    // componentResources.ts dispatches "nav" in both modes; spa.inline.ts adds "prenav",
+    // popover.inline.ts "popover"
+    events: [
+      "nav",
+      ...(configuration?.enableSPA === false ? [] : ["prenav"]),
+      ...(configuration?.enablePopovers === false ? [] : ["popover"]),
+    ],
   }
 }
 
@@ -314,7 +320,7 @@ export async function validatePluginCapabilities<E extends { enabled: boolean }>
   manifestFor: (
     entry: E,
   ) => Promise<ManifestLike | null | undefined> | ManifestLike | null | undefined
-  configuration?: { enableSPA?: boolean; prefetch?: string | boolean }
+  configuration?: { enableSPA?: boolean; enablePopovers?: boolean; prefetch?: string | boolean }
   /** Built-in processing steps (see plugins/builtins): enabled ones provide, others are suggested. */
   builtins?: { enabled: CapabilityPlugin[]; available: CapabilityPlugin[] }
 }): Promise<CapabilityReport> {

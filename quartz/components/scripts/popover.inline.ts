@@ -117,6 +117,7 @@ async function mouseEnterHandler(
   }
 
   document.body.appendChild(popoverElement)
+  document.dispatchEvent(new CustomEvent("popover", { detail: { element: popoverElement } }))
   if (activeAnchor !== this) {
     return
   }
