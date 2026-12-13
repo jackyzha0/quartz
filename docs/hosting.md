@@ -266,6 +266,12 @@ By default, the page is private and only visible when logged in to a GitLab acco
 
 Copy the `public` directory to your web server and configure it to serve the files. You can use any web server to host your site. Since Quartz generates links that do not include the `.html` extension, you need to let your web server know how to deal with it.
 
+### Previewing on Weeny Cloud
+
+[![Deploy on Weeny Cloud](https://weeny.cloud/deploy-on-weeny-cloud.svg)](https://weeny.cloud/deploy/quartz)
+
+The installer starts a Quartz preview on a Weeny Cloud VM and gives you a private HTTPS URL. The example includes two linked notes so you can check how backlinks appear. Follow the [setup guide](https://weeny.cloud/recipes/quartz) to replace the sample with the notes you want to preview.
+
 ### Using Nginx
 
 Here's an example of how to do this with Nginx:
