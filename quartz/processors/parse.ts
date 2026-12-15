@@ -11,7 +11,8 @@ import { slugForFile } from "../util/permalinks"
 import path from "path"
 import os from "os"
 import { Promise as WorkerPromise } from "workerpool"
-import { DEFAULT_MAX_THREADS, buildPool, closeBuildPool, renderThreads } from "../util/workerPool"
+import { buildPool, closeBuildPool, renderThreads } from "../util/workerPool"
+import { parseThreadCount } from "../cli/build-threads.js"
 import { QuartzLogger } from "../util/log"
 import { trace } from "../util/trace"
 import { BuildCtx, workerCtx } from "../util/ctx"
@@ -146,21 +147,10 @@ export function createMarkdownParser(ctx: BuildCtx, mdContent: MarkdownContent[]
   }
 }
 
-const FILES_PER_THREAD = 10
-const MIN_DEFAULT_THREADS = 3
-
-const clamp = (num: number, min: number, max: number) =>
-  Math.min(Math.max(Math.round(num), min), max)
-
 /**
- * How many worker threads parse the content, and how many files each task gets.
- *
- * Without `--concurrency`, a thread per 10 files, up to 8 (as for rendering). Starting a worker
- * costs about as much as parsing a few files, so a site gets no workers until it would get 3: with
- * 16 files 2 threads parsed slower than one, with 32 files 3 threads cut parsing by a fifth, and
- * the 122-file docs parsed in 1.9-2.1s on 6-8 threads (4.0s on one). The files are then shared
- * out over the threads in several chunks each (8), so a worker that drew heavy pages doesn't hold
- * up the others. There are never more threads than files or CPU cores.
+ * How many worker threads parse the content (see `parseThreadCount` in cli/build-threads.js), and
+ * how many files each task gets: the files are shared out over the threads in several chunks each
+ * (8), so a worker that drew heavy pages doesn't hold up the others.
  * @internal Exported for testing.
  */
 export function parsePlan(
@@ -168,9 +158,7 @@ export function parsePlan(
   requested: number | undefined,
   cpus: number = os.availableParallelism(),
 ): { threads: number; chunkSize: number } {
-  let wanted = requested ?? clamp(fileCount / FILES_PER_THREAD, 1, DEFAULT_MAX_THREADS)
-  if (requested === undefined && wanted < MIN_DEFAULT_THREADS) wanted = 1
-  const threads = Math.max(1, Math.min(wanted, cpus, fileCount))
+  const threads = parseThreadCount(fileCount, requested, cpus)
   const chunkSize = Math.max(1, Math.ceil(fileCount / (threads * 8)))
   return { threads, chunkSize }
 }
@@ -185,6 +173,8 @@ export async function parseMarkdown(ctx: BuildCtx, fps: FilePath[]): Promise<Pro
   let res: ProcessedContent[] = []
   log.start(`Parsing input files using ${concurrency} threads`)
   if (concurrency === 1) {
+    // threads the CLI started for more files than the ignore patterns left (cli/build-threads.js)
+    if (renderThreads(ctx, fps.length) === 0) void closeBuildPool()
     try {
       const mdRes = await createFileParser(ctx, fps)(createMdProcessor(ctx))
       res = await createMarkdownParser(ctx, mdRes)(createHtmlProcessor(ctx))
