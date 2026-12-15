@@ -8,20 +8,20 @@ The `build` command transforms your Markdown content into a static HTML website.
 
 ## Flags
 
-| Flag              | Shorthand | Description                                                                        | Default            |
-| ----------------- | --------- | ---------------------------------------------------------------------------------- | ------------------ |
-| `--directory`     | `-d`      | The content folder                                                                 | `content`          |
-| `--config`        | `-C`      | Path to the config file to load (see [[#Custom config file]])                      | quartz.config.yaml |
-| `--verbose`       | `-v`      | Print detailed build information (see [[#Verbose output]])                         | `false`            |
-| `--output`        | `-o`      | The directory where the built site will be saved                                   | `public`           |
-| `--serve`         |           | Start a local development server                                                   | `false`            |
-| `--watch`         |           | Rebuild the site when files change                                                 | `false`            |
-| `--port`          |           | The port for the development server                                                | `8080`             |
-| `--wsPort`        |           | The port for the WebSocket hot-reload server                                       | `3001`             |
-| `--baseDir`       |           | Base path the development server serves the site under                             | `""` (none)        |
-| `--remoteDevHost` |           | Hostname for the hot-reload WebSocket when not developing on localhost             | `""` (`localhost`) |
-| `--bundleInfo`    |           | Print an analysis of Quartz's own esbuild bundle (files and sizes) to the terminal | `false`            |
-| `--concurrency`   | `-c`      | Number of worker threads to use for building                                       | CPU core count     |
+| Flag              | Shorthand | Description                                                                        | Default              |
+| ----------------- | --------- | ---------------------------------------------------------------------------------- | -------------------- |
+| `--directory`     | `-d`      | The content folder                                                                 | `content`            |
+| `--config`        | `-C`      | Path to the config file to load (see [[#Custom config file]])                      | quartz.config.yaml   |
+| `--verbose`       | `-v`      | Print detailed build information (see [[#Verbose output]])                         | `false`              |
+| `--output`        | `-o`      | The directory where the built site will be saved                                   | `public`             |
+| `--serve`         |           | Start a local development server                                                   | `false`              |
+| `--watch`         |           | Rebuild the site when files change                                                 | `false`              |
+| `--port`          |           | The port for the development server                                                | `8080`               |
+| `--wsPort`        |           | The port for the WebSocket hot-reload server                                       | `3001`               |
+| `--baseDir`       |           | Base path the development server serves the site under                             | `""` (none)          |
+| `--remoteDevHost` |           | Hostname for the hot-reload WebSocket when not developing on localhost             | `""` (`localhost`)   |
+| `--bundleInfo`    |           | Print an analysis of Quartz's own esbuild bundle (files and sizes) to the terminal | `false`              |
+| `--concurrency`   | `-c`      | Number of worker threads that parse the content (see [[#Performance Tuning]])      | 1 per 128 files, ≤ 4 |
 
 ## Examples
 
@@ -50,6 +50,10 @@ npx quartz build --serve --output dist --port 3000
 ```
 
 ### Performance Tuning
+
+Quartz parses the Markdown files in worker threads. Without `--concurrency` it uses one thread per 128 files, at most 4, so a site with fewer than 192 files is parsed in the main thread. Each worker first loads your configuration and every plugin, which takes about a second, so more threads only pay off on larger sites. Quartz never starts more threads than you have CPU cores or files.
+
+Only parsing runs in parallel; emitting the pages does not use these threads.
 
 If you have a very large vault, you can limit the number of concurrent workers to save memory.
 
