@@ -1,4 +1,5 @@
 #!/usr/bin/env -S node --no-deprecation
+import module from "module"
 const [major, minor] = process.versions.node.split(".").map(Number)
 if (major < 22 || (major === 22 && minor < 22)) {
   console.error(
@@ -7,6 +8,10 @@ if (major < 22 || (major === 22 && minor < 22)) {
   )
   process.exit(1)
 }
+// Keep V8's compiled code for the modules loaded from here on (the build, plugins, worker
+// threads) in Node's compile cache, so later builds skip compiling them. NODE_COMPILE_CACHE
+// picks the folder, NODE_DISABLE_COMPILE_CACHE=1 turns it off.
+module.enableCompileCache?.()
 import { existsSync } from "fs"
 import { resolve } from "path"
 import yargs from "yargs"
