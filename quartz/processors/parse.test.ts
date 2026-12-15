@@ -3,7 +3,13 @@ import assert from "node:assert"
 import fs from "node:fs"
 import os from "node:os"
 import path from "node:path"
-import { createHtmlProcessor, createMdProcessor, parseMarkdown, readContentFile } from "./parse"
+import {
+  createHtmlProcessor,
+  createMdProcessor,
+  parseMarkdown,
+  parsePlan,
+  readContentFile,
+} from "./parse"
 import type { Root as MdRoot } from "mdast"
 import type { Root as HtmlRoot } from "hast"
 import type { VFile } from "vfile"
@@ -132,5 +138,26 @@ describe("parseMarkdown (one thread)", () => {
     const ast = md.parse('<div class="x">hi</div>')
     const html = await createHtmlProcessor(ctx).run(await md.run(ast))
     assert.strictEqual(toHtml(html, { allowDangerousHtml: true }), '<div class="x">hi</div>')
+  })
+})
+
+describe("parsePlan", () => {
+  test("shares the files out over every requested thread (123 files made one 128-file chunk)", () => {
+    const { threads, chunkSize } = parsePlan(123, 8, 16)
+    assert.strictEqual(threads, 8)
+    assert.ok(Math.ceil(123 / chunkSize) >= threads, "a chunk for every thread")
+  })
+
+  test("never starts more threads than CPU cores or files", () => {
+    assert.strictEqual(parsePlan(123, 32, 16).threads, 16)
+    assert.strictEqual(parsePlan(3, 8, 16).threads, 3)
+    assert.deepStrictEqual(parsePlan(0, 8, 16), { threads: 1, chunkSize: 1 })
+  })
+
+  test("without --concurrency: a thread per 128 files, at most 4", () => {
+    assert.strictEqual(parsePlan(123, undefined, 16).threads, 1)
+    assert.strictEqual(parsePlan(300, undefined, 16).threads, 2)
+    assert.strictEqual(parsePlan(5000, undefined, 16).threads, 4)
+    assert.strictEqual(parsePlan(5000, undefined, 2).threads, 2)
   })
 })

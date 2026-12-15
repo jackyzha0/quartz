@@ -10,6 +10,7 @@ import { read } from "to-vfile"
 import { FilePath, QUARTZ } from "../util/path"
 import { slugForFile } from "../util/permalinks"
 import path from "path"
+import os from "os"
 import workerpool, { Promise as WorkerPromise } from "workerpool"
 import { QuartzLogger } from "../util/log"
 import { trace } from "../util/trace"
@@ -180,14 +181,33 @@ export function createMarkdownParser(ctx: BuildCtx, mdContent: MarkdownContent[]
 const clamp = (num: number, min: number, max: number) =>
   Math.min(Math.max(Math.round(num), min), max)
 
+/**
+ * How many worker threads parse the content, and how many files each task gets.
+ *
+ * Without `--concurrency`, a thread per 128 files (at most 4): a worker has to load the config and
+ * every plugin and warm them up before it pays off. The files are then shared out over the threads
+ * in several chunks each, so a worker that drew heavy pages doesn't hold up the others (fixed
+ * 128-file chunks left all but one of the requested threads idle on a smaller site). There are
+ * never more threads than files or CPU cores.
+ * @internal Exported for testing.
+ */
+export function parsePlan(
+  fileCount: number,
+  requested: number | undefined,
+  cpus: number = os.availableParallelism(),
+): { threads: number; chunkSize: number } {
+  const wanted = requested ?? clamp(fileCount / 128, 1, 4)
+  const threads = Math.max(1, Math.min(wanted, cpus, fileCount))
+  const chunkSize = Math.max(1, Math.ceil(fileCount / (threads * 4)))
+  return { threads, chunkSize }
+}
+
 export async function parseMarkdown(ctx: BuildCtx, fps: FilePath[]): Promise<ProcessedContent[]> {
   const { argv } = ctx
   const perf = new PerfTimer()
   const log = new QuartzLogger(argv.verbose)
 
-  // rough heuristics: 128 gives enough time for v8 to JIT and optimize parsing code paths
-  const CHUNK_SIZE = 128
-  const concurrency = ctx.argv.concurrency ?? clamp(fps.length / CHUNK_SIZE, 1, 4)
+  const { threads: concurrency, chunkSize } = parsePlan(fps.length, ctx.argv.concurrency)
 
   let res: ProcessedContent[] = []
   log.start(`Parsing input files using ${concurrency} threads`)
@@ -211,7 +231,7 @@ export async function parseMarkdown(ctx: BuildCtx, fps: FilePath[]): Promise<Pro
     try {
       const textToMarkdownPromises: WorkerPromise<MarkdownContent[]>[] = []
       let processedFiles = 0
-      for (const chunk of chunks(fps, CHUNK_SIZE)) {
+      for (const chunk of chunks(fps, chunkSize)) {
         textToMarkdownPromises.push(pool.exec("parseMarkdown", [serializableCtx, chunk]))
       }
 
