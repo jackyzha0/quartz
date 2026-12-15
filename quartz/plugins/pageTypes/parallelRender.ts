@@ -261,6 +261,8 @@ let site:
       contentData: FileData[]
       virtual: SiteIndex["virtual"]
       unit: (i: number) => PageUnit
+      /** Drop a decoded tree (it is decoded again if read again). */
+      forget: (i: number) => void
       allFiles: FileData[]
       resources: ReturnType<typeof getStaticResourcesFromPlugins>
       treeTransforms: ReturnType<typeof collectTreeTransforms>
@@ -353,6 +355,7 @@ async function loadSite(cfg: BuildCtx["cfg"], shared: SharedArrayBuffer, key: st
     contentData,
     virtual: index.virtual,
     unit,
+    forget: (i: number) => void decoded.delete(i),
     allFiles: [...contentData, ...virtualData],
     resources,
     treeTransforms: collectTreeTransforms(ctx, pageTypes),
@@ -386,6 +389,7 @@ export async function renderPages(
           s.treeTransforms,
         ),
       )
+      s.forget(s.contentData.length + job.index)
     } else {
       const data = s.contentData[job.index]!
       const tree = s.unit(job.index).tree
@@ -401,6 +405,9 @@ export async function renderPages(
           s.treeTransforms,
         ),
       )
+      // its page is written, and renderPage rendered a copy: the tree is decoded again only if
+      // another page of this worker reads it (a transclusion)
+      s.forget(job.index)
     }
   }
   return written
