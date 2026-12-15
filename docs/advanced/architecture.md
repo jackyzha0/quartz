@@ -23,7 +23,7 @@ This question is best answered by tracing what happens when a user (you!) runs `
    2. Recursively glob all files in the `content` folder, respecting the `.gitignore`.
    3. Collect every page's slug (`ctx.allSlugs`), taking frontmatter `permalink`s into account, so links can be resolved while parsing.
    4. Parse the Markdown files.
-      1. Quartz spawns worker threads when there are enough files to parse: one per 128 files (at most 4), or `--concurrency`, never more than the CPU cores. If it needs to spawn workers, it will invoke esbuild again to transpile the worker script `quartz/worker.ts`. Then, a work-stealing [workerpool](https://www.npmjs.com/package/workerpool) is created and the files are assigned to the workers in batches, about four per worker.
+      1. Quartz spawns worker threads when there are enough files to parse: one per 10 files (at most 8, and none for fewer than 25 files), or `--concurrency`, never more than the CPU cores. If it needs to spawn workers, it will invoke esbuild again to transpile the worker script `quartz/worker.ts`. Then, a work-stealing [workerpool](https://www.npmjs.com/package/workerpool) is created and the files are assigned to the workers in batches, about four per worker.
       2. Each worker (or just the main thread if there is no concurrency) creates a [unified](https://github.com/unifiedjs/unified) parser based off of the plugins defined in the [[configuration]].
       3. Parsing has these steps:
          1. Read the file into a [vfile](https://github.com/vfile/vfile).

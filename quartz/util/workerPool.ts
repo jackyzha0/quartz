@@ -42,7 +42,7 @@ export async function transpileWorkerScript() {
  * Threads without `--concurrency`: each holds its own copy of the plugins and a heap of several
  * hundred MB, and past 8 (on 16 logical cores) a build got no faster but used 1.7 GB more memory.
  */
-const DEFAULT_MAX_THREADS = 8
+export const DEFAULT_MAX_THREADS = 8
 
 /**
  * Threads that render the pages of a full build (0: the main thread renders them). One per 150

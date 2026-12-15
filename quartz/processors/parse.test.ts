@@ -154,10 +154,13 @@ describe("parsePlan", () => {
     assert.deepStrictEqual(parsePlan(0, 8, 16), { threads: 1, chunkSize: 1 })
   })
 
-  test("without --concurrency: a thread per 128 files, at most 4", () => {
-    assert.strictEqual(parsePlan(123, undefined, 16).threads, 1)
-    assert.strictEqual(parsePlan(300, undefined, 16).threads, 2)
-    assert.strictEqual(parsePlan(5000, undefined, 16).threads, 4)
+  test("without --concurrency: a thread per 10 files, at most 8, none for a small site", () => {
+    assert.strictEqual(parsePlan(16, undefined, 16).threads, 1)
+    assert.strictEqual(parsePlan(24, undefined, 16).threads, 1)
+    assert.strictEqual(parsePlan(32, undefined, 16).threads, 3)
+    assert.strictEqual(parsePlan(64, undefined, 16).threads, 6)
+    assert.strictEqual(parsePlan(123, undefined, 16).threads, 8)
+    assert.strictEqual(parsePlan(5000, undefined, 16).threads, 8)
     assert.strictEqual(parsePlan(5000, undefined, 2).threads, 2)
   })
 })
