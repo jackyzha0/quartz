@@ -20,7 +20,7 @@ import {
 import { ProcessedContent, defaultProcessedContent } from "../vfile"
 import { siteBasePath } from "../../util/basePath"
 import { write } from "../emitters/helpers"
-import { BuildCtx, trieFromAllFiles } from "../../util/ctx"
+import { BuildCtx, copyFileData, trieFromAllFiles } from "../../util/ctx"
 import { StaticResources } from "../../util/resources"
 import { render } from "preact-render-to-string"
 import { fromHtml } from "hast-util-from-html"
@@ -33,9 +33,15 @@ import { attributeError, originOf } from "../../util/pluginErrors"
 import { rejectingFilter } from "../../processors/filter"
 import { markUnpublishedLinks } from "../builtins/links"
 import fs from "fs"
+import {
+  PrerenderedBody,
+  renderPagesInWorkers,
+  renderVirtualBodiesInWorkers,
+  useRenderWorkers,
+} from "./parallelRender"
 import path from "path"
 
-function getPageTypes(ctx: BuildCtx): QuartzPageTypePluginInstance[] {
+export function getPageTypes(ctx: BuildCtx): QuartzPageTypePluginInstance[] {
   return (ctx.cfg.plugins.pageTypes ?? []) as unknown as QuartzPageTypePluginInstance[]
 }
 
@@ -89,10 +95,13 @@ export function collectComponents(
   return [...seen]
 }
 
-interface DispatcherOptions {
+export interface DispatcherOptions {
   defaults: Partial<FullPageLayout>
   byPageType: Record<string, Partial<FullPageLayout>>
 }
+
+/** Each dispatcher instance's options, so worker threads (which load the config) can find them. */
+export const dispatcherOptions = new WeakMap<object, DispatcherOptions>()
 
 /**
  * @internal Exported for testing only.
@@ -114,7 +123,7 @@ export function collectTreeTransforms(
   }
 }
 
-async function emitPage(
+export async function emitPage(
   ctx: BuildCtx,
   slug: FullSlug,
   tree: ProcessedContent[0],
@@ -189,6 +198,8 @@ export type VirtualEntry = {
    * `.base` or `.canvas` file): the page stands for a file and belongs in the folder hierarchy.
    */
   fileBacked: boolean
+  /** The page type that generated it (rendering in worker threads resolves its layout again). */
+  pageType?: string
 }
 
 /**
@@ -238,7 +249,7 @@ export async function generateVirtualPages(
       if (vpSlug !== "404") {
         ctx.virtualPages.push([tree, vfile])
       }
-      virtualEntries.push({ tree, vfile, layout, vpSlug, fileBacked })
+      virtualEntries.push({ tree, vfile, layout, vpSlug, fileBacked, pageType: pt.name })
     }
   }
   return virtualEntries
@@ -279,15 +290,16 @@ export function folderTrie(
   const fileBacked = virtualEntries
     .filter((ve) => ve.fileBacked)
     // the trie takes folder display names from file paths; a virtual page has only relativePath
-    .map((ve) => ({
-      ...ve.vfile.data,
-      filePath: ve.vfile.data.filePath ?? ve.vfile.data.relativePath,
-    }))
+    .map((ve) =>
+      Object.assign(copyFileData(ve.vfile.data), {
+        filePath: ve.vfile.data.filePath ?? ve.vfile.data.relativePath,
+      }),
+    )
   return trieFromAllFiles([...allFiles, ...fileBacked])
 }
 
 /** Renders a page's (already rendered and processed) tree as its body. */
-const RenderedBody: QuartzComponent = ({ fileData, tree }: QuartzComponentProps) =>
+export const RenderedBody: QuartzComponent = ({ fileData, tree }: QuartzComponentProps) =>
   htmlToJsx((fileData.filePath ?? fileData.relativePath ?? fileData.slug) as FilePath, tree)
 
 /**
@@ -344,16 +356,28 @@ export function processVirtualPageHtml(
  * Returns the entries to emit: those whose body failed to render (so they can't be processed) are
  * removed from `ctx.virtualPages`. A plugin throwing while processing fails the build.
  */
-function populateVirtualPageHtmlAst(
+/** @internal Exported for testing. */
+export function populateVirtualPageHtmlAst(
   virtualEntries: VirtualEntry[],
   ctx: BuildCtx,
   allFiles: ProcessedContent[1]["data"][],
   resources: StaticResources,
   content: ProcessedContent[],
+  prerendered?: Map<VirtualEntry, PrerenderedBody>,
 ): VirtualEntry[] {
   const cfg = ctx.cfg.configuration
   const failed = new Set<VirtualEntry>()
   for (const ve of virtualEntries) {
+    // rendered in a worker thread, from the same data it would see here
+    const body = prerendered?.get(ve)
+    if (body && !body.readsEarlier) {
+      if (!body.failed) ve.vfile.data.htmlAst = body.htmlAst
+      if (!processVirtualPageHtml(ve, ctx, content)) {
+        failed.add(ve)
+        ve.vfile.data.htmlAst = undefined
+      }
+      continue
+    }
     const BodyComponent = ve.layout.pageBody
     const externalResources = pageResources(pathToRoot(ve.vpSlug), resources, ctx)
     const componentData: QuartzComponentProps = {
@@ -407,7 +431,7 @@ export const PageTypeDispatcher: QuartzEmitterPlugin<Partial<DispatcherOptions>>
   const defaults = userOpts?.defaults ?? {}
   const byPageType = userOpts?.byPageType ?? {}
 
-  return {
+  const instance: ReturnType<QuartzEmitterPlugin<Partial<DispatcherOptions>>> = {
     name: "PageTypeDispatcher",
     getQuartzComponents(ctx) {
       const pageTypes = getPageTypes(ctx)
@@ -447,14 +471,26 @@ export const PageTypeDispatcher: QuartzEmitterPlugin<Partial<DispatcherOptions>>
       // entries becomes visible to later entries in the same pass.
       const allFilesWithVirtual = [...allFiles, ...virtualEntries.map((ve) => ve.vfile.data)]
 
-      // Render Body components to populate htmlAst for transclusion
+      // Render Body components to populate htmlAst for transclusion (in worker threads first,
+      // on larger sites)
+      const prerendered =
+        virtualEntries.length >= 8 && useRenderWorkers(ctx, content.length + virtualEntries.length)
+          ? await renderVirtualBodiesInWorkers(ctx, content, virtualEntries)
+          : undefined
       const entriesToEmit = populateVirtualPageHtmlAst(
         virtualEntries,
         ctx,
         allFilesWithVirtual,
         resources,
         content,
+        prerendered,
       )
+
+      // Phases 2 and 3 in worker threads, on larger sites
+      if (useRenderWorkers(ctx, content.length + entriesToEmit.length)) {
+        yield* renderPagesInWorkers(ctx, content, virtualEntries, entriesToEmit, pageTypes)
+        return
+      }
 
       // Phase 2: Emit regular pages (with virtual page data available for transclusion)
       for (const [tree, file] of content) {
@@ -585,6 +621,8 @@ export const PageTypeDispatcher: QuartzEmitterPlugin<Partial<DispatcherOptions>>
       }
     },
   }
+  dispatcherOptions.set(instance, { defaults, byPageType })
+  return instance
 }
 
 declare module "vfile" {

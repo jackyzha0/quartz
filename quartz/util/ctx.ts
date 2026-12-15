@@ -78,17 +78,24 @@ export interface BuildCtx {
   contentIndex?: ReadonlyMap<FullSlug, Readonly<ContentDetails>>
 }
 
+/**
+ * A copy of a file's data, as `{ ...data }` but keeping accessors as accessors: rendering in
+ * worker threads decodes a page's tree (`htmlAst`) only when it is read, and a spread reads it.
+ */
+export function copyFileData<T extends object>(data: T): T {
+  return Object.defineProperties({}, Object.getOwnPropertyDescriptors(data)) as T
+}
+
 export function trieFromAllFiles(allFiles: QuartzPluginData[]): FileTrieNode<BuildTimeTrieData> {
   const trie = new FileTrieNode<BuildTimeTrieData>([])
   allFiles.forEach((file) => {
     if (file.frontmatter) {
       trie.add(
-        {
-          ...file,
+        Object.assign(copyFileData(file), {
           slug: file.slug!,
           title: file.frontmatter.title,
           filePath: file.filePath!,
-        },
+        }),
         // placed by file path (permalinked notes stay in their folder), linked by slug
         file.relativePath ? slugifyFilePath(file.relativePath) : file.slug!,
       )
