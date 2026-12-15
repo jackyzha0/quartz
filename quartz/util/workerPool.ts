@@ -39,8 +39,14 @@ export async function transpileWorkerScript() {
 }
 
 /**
+ * Threads without `--concurrency`: each holds its own copy of the plugins and a heap of several
+ * hundred MB, and past 8 (on 16 logical cores) a build got no faster but used 1.7 GB more memory.
+ */
+const DEFAULT_MAX_THREADS = 8
+
+/**
  * Threads that render the pages of a full build (0: the main thread renders them). One per 150
- * pages, up to `--concurrency` (default: every CPU core): a worker first decodes the site and warms
+ * pages, up to `--concurrency` (default: the CPU cores, at most 8): a worker first decodes the site and warms
  * the components up, which a small site doesn't win back.
  */
 export function renderThreads(
@@ -48,7 +54,11 @@ export function renderThreads(
   pages: number,
   cpus: number = os.availableParallelism(),
 ): number {
-  const threads = Math.min(ctx.argv.concurrency ?? cpus, cpus, Math.floor(pages / 150))
+  const threads = Math.min(
+    ctx.argv.concurrency ?? Math.min(cpus, DEFAULT_MAX_THREADS),
+    cpus,
+    Math.floor(pages / 150),
+  )
   return threads > 1 ? threads : 0
 }
 

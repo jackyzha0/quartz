@@ -186,9 +186,9 @@ describe("virtual page bodies rendered in worker threads", () => {
 
 describe("renderThreads", () => {
   const ctx = (concurrency?: number) => ({ argv: { concurrency } }) as unknown as BuildCtx
-  test("one thread per 150 pages, up to the CPU cores", () => {
+  test("one thread per 150 pages, up to the CPU cores and at most 8", () => {
     assert.equal(renderThreads(ctx(), 1220, 16), 8)
-    assert.equal(renderThreads(ctx(), 3166, 16), 16)
+    assert.equal(renderThreads(ctx(), 3166, 16), 8)
     assert.equal(renderThreads(ctx(), 3166, 4), 4)
   })
   test("a small site, or --concurrency 1, renders in the main thread", () => {
@@ -196,7 +196,8 @@ describe("renderThreads", () => {
     assert.equal(renderThreads(ctx(), 299, 16), 0)
     assert.equal(renderThreads(ctx(1), 3166, 16), 0)
   })
-  test("--concurrency caps the threads", () => {
+  test("--concurrency sets the most threads, beyond the default 8", () => {
     assert.equal(renderThreads(ctx(4), 3166, 16), 4)
+    assert.equal(renderThreads(ctx(16), 3166, 16), 16)
   })
 })

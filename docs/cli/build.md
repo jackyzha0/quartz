@@ -53,7 +53,7 @@ npx quartz build --serve --output dist --port 3000
 
 Quartz parses the Markdown files in worker threads. Without `--concurrency` it uses one thread per 128 files, at most 4, so a site with fewer than 192 files is parsed in the main thread. Each worker first loads your configuration and every plugin, which takes about a second, so more threads only pay off on larger sites. Quartz never starts more threads than you have CPU cores or files.
 
-On larger sites the same threads also render the HTML pages: one thread per 150 pages, up to `--concurrency` (by default, every CPU core). Each thread gets a copy of the parsed site in shared memory and decodes a page's content only when it needs it. `--concurrency 1` keeps parsing and rendering in the main thread.
+On larger sites the same threads also render the HTML pages: one thread per 150 pages, up to `--concurrency` (by default, the CPU cores, at most 8: each thread holds a copy of the plugins and its own memory). Each thread gets a copy of the parsed site in shared memory and decodes a page's content only when it needs it. `--concurrency 1` keeps parsing and rendering in the main thread.
 
 If you have a very large vault, you can limit the number of concurrent workers to save memory.
 
