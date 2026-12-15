@@ -200,3 +200,35 @@ describe("renderThreads", () => {
     assert.equal(renderThreads(ctx(4), 3166, 16), 4)
   })
 })
+
+describe("virtual page bodies of pages that stand for files", () => {
+  test("come back with their HTML, for processVirtualPageHtml to compare with", async () => {
+    const { ctx } = setup()
+    const fileBacked = {
+      name: "files",
+      layout: "files",
+      match: () => false,
+      fileExtensions: [".base"],
+      body: () => VirtualBody,
+      generate: () => [{ slug: "file.base" as FullSlug, title: "File", data: {} }],
+    } as unknown as QuartzPageTypePluginInstance
+    ;(ctx.cfg.plugins as { pageTypes: unknown[] }).pageTypes = [...pageTypes, fileBacked]
+    // a transformer that processes such pages (as encrypted-pages does)
+    ;(ctx.cfg.plugins as { transformers: unknown[] }).transformers = [
+      { name: "Noop", virtualPageHtmlPlugins: () => [] },
+    ]
+    const site = withHtmlAst(content())
+    const types = [...getPageTypes(ctx)].sort((a, b) => (b.priority ?? 0) - (a.priority ?? 0))
+    const virtual = await generateVirtualPages(types, site, ctx, { head: Head }, {})
+    const { shared, siteKey } = encodeSite(ctx, site, virtual)
+    const indices = virtual.map((_, i) => i)
+    const bodies = new Map(await renderVirtualBodies(ctx.cfg, shared, siteKey, indices))
+
+    const file = virtual.findIndex((ve) => ve.vpSlug === "file.base")
+    assert.equal(bodies.get(file)!.html, toHtml(bodies.get(file)!.htmlAst!))
+    // pages that don't stand for files aren't processed: no HTML needed
+    for (const [i, ve] of virtual.entries()) {
+      if (!ve.fileBacked) assert.equal(bodies.get(i)!.html, undefined)
+    }
+  })
+})
