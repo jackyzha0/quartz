@@ -12,6 +12,8 @@ if (major < 22 || (major === 22 && minor < 22)) {
 // threads) in Node's compile cache, so later builds skip compiling them. NODE_COMPILE_CACHE
 // picks the folder, NODE_DISABLE_COMPILE_CACHE=1 turns it off.
 module.enableCompileCache?.()
+// first: sets the libuv thread pool size before anything uses the pool
+import "./cli/threadpool.js"
 import { existsSync } from "fs"
 import { resolve } from "path"
 import yargs from "yargs"
