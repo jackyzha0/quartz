@@ -18,5 +18,13 @@ export async function glob(
       gitignore: true,
     })
   ).map(toPosixPath)
-  return fps as FilePath[]
+  // globby reads folders concurrently, so the order changed from one build to the next: pages,
+  // and everything that keeps their order (backlinks, a base view with a limit and no sort,
+  // virtual pages), came out differently on each build of the same content
+  return sortPaths(fps) as FilePath[]
+}
+
+/** Paths in a fixed order (by UTF-16 code unit, the same everywhere: no locale). */
+export function sortPaths(paths: string[]): string[] {
+  return paths.sort((a, b) => (a < b ? -1 : a > b ? 1 : 0))
 }
