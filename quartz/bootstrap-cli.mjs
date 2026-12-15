@@ -9,9 +9,15 @@ if (major < 22 || (major === 22 && minor < 22)) {
   process.exit(1)
 }
 // Keep V8's compiled code for the modules loaded from here on (the build, plugins, worker
-// threads) in Node's compile cache, so later builds skip compiling them. NODE_COMPILE_CACHE
-// picks the folder, NODE_DISABLE_COMPILE_CACHE=1 turns it off.
-module.enableCompileCache?.()
+// threads) in Node's compile cache, so later builds skip compiling them. It lives in
+// quartz/.quartz-cache/ rather than the system's temp folder, which can be emptied between builds
+// (each `nix develop` shell, CI jobs). NODE_COMPILE_CACHE picks another folder,
+// NODE_DISABLE_COMPILE_CACHE=1 turns it off.
+module.enableCompileCache?.(
+  process.env.NODE_COMPILE_CACHE
+    ? undefined
+    : `${import.meta.dirname}/.quartz-cache/node-compile-cache`,
+)
 // first: sets the libuv thread pool size before anything uses the pool
 import "./cli/threadpool.js"
 import { existsSync } from "fs"
