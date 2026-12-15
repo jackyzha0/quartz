@@ -121,7 +121,7 @@ function files(dir: string) {
     for (const name of fs.readdirSync(d)) {
       const p = path.join(d, name)
       if (fs.statSync(p).isDirectory()) walk(p)
-      else out[path.relative(dir, p)] = fs.readFileSync(p, "utf8")
+      else out[path.relative(dir, p).split(path.sep).join("/")] = fs.readFileSync(p, "utf8")
     }
   }
   walk(dir)
