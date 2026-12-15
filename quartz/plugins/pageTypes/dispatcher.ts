@@ -316,6 +316,8 @@ export function processVirtualPageHtml(
   ve: VirtualEntry,
   ctx: BuildCtx,
   content: ProcessedContent[],
+  /** The body's HTML, when a worker thread already serialized it (it rendered the body). */
+  bodyHtml?: string,
 ): boolean {
   if (!ve.fileBacked) return true
   const transformers = (ctx.cfg.plugins?.transformers ?? []).filter((t) => t.virtualPageHtmlPlugins)
@@ -324,7 +326,7 @@ export function processVirtualPageHtml(
   const htmlAst = ve.vfile.data.htmlAst
   if (!htmlAst) return false
 
-  const before = toHtml(htmlAst, { allowDangerousHtml: true })
+  const before = bodyHtml ?? toHtml(htmlAst, { allowDangerousHtml: true })
   for (const transformer of transformers) {
     try {
       const processor = unified().use(transformer.virtualPageHtmlPlugins!(ctx, content))
@@ -372,7 +374,7 @@ export function populateVirtualPageHtmlAst(
     const body = prerendered?.get(ve)
     if (body && !body.readsEarlier) {
       if (!body.failed) ve.vfile.data.htmlAst = body.htmlAst
-      if (!processVirtualPageHtml(ve, ctx, content)) {
+      if (!processVirtualPageHtml(ve, ctx, content, body.html)) {
         failed.add(ve)
         ve.vfile.data.htmlAst = undefined
       }

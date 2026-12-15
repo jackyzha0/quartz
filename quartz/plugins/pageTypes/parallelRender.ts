@@ -10,6 +10,7 @@ import { buildPool, renderThreads } from "../../util/workerPool"
 export { renderThreads }
 import { render } from "preact-render-to-string"
 import { fromHtml } from "hast-util-from-html"
+import { toHtml } from "hast-util-to-html"
 import { Root as HtmlRoot } from "hast"
 import { pageResources } from "../../components/renderPage"
 import { QuartzComponentProps } from "../../components/types"
@@ -158,6 +159,12 @@ export function encodeSite(
 /** A virtual page's body rendered in a worker (wave 1 of populateVirtualPageHtmlAst). */
 export type PrerenderedBody = {
   htmlAst?: HtmlRoot
+  /**
+   * The body's HTML (`toHtml` of `htmlAst`) for a page that stands for a file, when a transformer
+   * processes such pages: processVirtualPageHtml compares it with the HTML after the transformers'
+   * `virtualPageHtmlPlugins`, and serializing a large body (a base) is slow.
+   */
+  html?: string
   /** Rendering the body threw: the page keeps no htmlAst, as in the main thread. */
   failed: boolean
   /** It read the body of a virtual page before it, which wasn't rendered yet in the worker. */
@@ -258,6 +265,8 @@ let site:
       resources: ReturnType<typeof getStaticResourcesFromPlugins>
       treeTransforms: ReturnType<typeof collectTreeTransforms>
       layout: (pageType: string, renderedBody: boolean) => FullPageLayout
+      /** A transformer processes the bodies of pages that stand for files (processVirtualPageHtml). */
+      serializeBodies: boolean
     }
   | undefined
 
@@ -348,6 +357,7 @@ async function loadSite(cfg: BuildCtx["cfg"], shared: SharedArrayBuffer, key: st
     resources,
     treeTransforms: collectTreeTransforms(ctx, pageTypes),
     layout,
+    serializeBodies: (cfg.plugins.transformers ?? []).some((t) => t.virtualPageHtmlPlugins),
   }
   return site
 }
@@ -410,6 +420,7 @@ export async function renderVirtualBodies(
     const reads = new Set<number>()
     virtualReads = reads
     let htmlAst: HtmlRoot | undefined
+    let html: string | undefined
     let failed = false
     try {
       const Body = s.layout(v.pageType ?? "", false).pageBody
@@ -423,11 +434,12 @@ export async function renderVirtualBodies(
         allFiles: s.allFiles,
       }
       htmlAst = fromHtml(render(Body(componentData)), { fragment: true }) as HtmlRoot
+      if (v.fileBacked && s.serializeBodies) html = toHtml(htmlAst, { allowDangerousHtml: true })
     } catch {
       failed = true
     } finally {
       virtualReads = undefined
     }
-    return [i, { htmlAst, failed, readsEarlier: [...reads].some((j) => j < i) }]
+    return [i, { htmlAst, html, failed, readsEarlier: [...reads].some((j) => j < i) }]
   })
 }
