@@ -312,6 +312,27 @@ export const RenderedBody: QuartzComponent = ({ fileData, tree }: QuartzComponen
  * body failed to render is left unpublished (returns false), and a plugin that throws fails the
  * whole build (`trace` reports the error and exits the process, or throws in a worker).
  */
+/** Whether `processVirtualPageHtml` would process the page (it needs the rendered body then). */
+function needsProcessing(ve: VirtualEntry, ctx: BuildCtx): boolean {
+  return (
+    ve.fileBacked === true &&
+    (ctx.cfg.plugins?.transformers ?? []).some((t) => t.virtualPageHtmlPlugins)
+  )
+}
+
+/** `data.htmlAst`, computed by `compute` on first read (or replaced by a write). */
+function lazyHtmlAst(data: VirtualEntry["vfile"]["data"], compute: () => HtmlRoot | undefined) {
+  let value: { htmlAst: HtmlRoot | undefined } | undefined
+  Object.defineProperty(data, "htmlAst", {
+    enumerable: true,
+    configurable: true,
+    get: () => (value ??= { htmlAst: compute() }).htmlAst,
+    set: (htmlAst: HtmlRoot | undefined) => {
+      value = { htmlAst }
+    },
+  })
+}
+
 export function processVirtualPageHtml(
   ve: VirtualEntry,
   ctx: BuildCtx,
@@ -381,24 +402,34 @@ export function populateVirtualPageHtmlAst(
       continue
     }
     const BodyComponent = ve.layout.pageBody
-    const externalResources = pageResources(pathToRoot(ve.vpSlug), resources, ctx)
-    const componentData: QuartzComponentProps = {
-      ctx,
-      fileData: ve.vfile.data,
-      externalResources,
-      cfg,
-      children: [],
-      tree: ve.tree,
-      allFiles,
+    const renderBody = (): HtmlRoot | undefined => {
+      const externalResources = pageResources(pathToRoot(ve.vpSlug), resources, ctx)
+      const componentData: QuartzComponentProps = {
+        ctx,
+        fileData: ve.vfile.data,
+        externalResources,
+        cfg,
+        children: [],
+        tree: ve.tree,
+        allFiles,
+      }
+      try {
+        const htmlString = render(BodyComponent(componentData))
+        return fromHtml(htmlString, { fragment: true }) as HtmlRoot
+      } catch {
+        // Body rendering failed — leave htmlAst empty so transclusion falls
+        // back to the default title-only display.
+        return undefined
+      }
     }
-    try {
-      const htmlString = render(BodyComponent(componentData))
-      const htmlAst = fromHtml(htmlString, { fragment: true }) as HtmlRoot
-      ve.vfile.data.htmlAst = htmlAst
-    } catch {
-      // Body rendering failed — leave htmlAst empty so transclusion falls
-      // back to the default title-only display.
+    if (!needsProcessing(ve, ctx)) {
+      // Only a transclusion of this page reads its body (a tag or folder page is seldom
+      // transcluded): rendered the first time it is read, then kept. Rendering every virtual
+      // page's body up front was over half of a rebuild in watch mode.
+      lazyHtmlAst(ve.vfile.data, renderBody)
+      continue
     }
+    ve.vfile.data.htmlAst = renderBody()
     // processed right after rendering, so later bodies that embed this page see the result
     if (!processVirtualPageHtml(ve, ctx, content)) {
       failed.add(ve)
