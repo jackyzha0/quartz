@@ -97,6 +97,12 @@ export const BuildArgv = {
     default: false,
     describe: "watch for changes and rebuild automatically",
   },
+  offline: {
+    boolean: true,
+    default: false,
+    describe:
+      "build a site that works opened from disk (file://), without a server: links to .html files, no SPA navigation, popovers or prefetching",
+  },
   baseDir: {
     string: true,
     default: "",

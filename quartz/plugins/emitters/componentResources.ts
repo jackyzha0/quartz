@@ -27,6 +27,7 @@ import { transform as transpile } from "esbuild"
 import { write } from "./helpers"
 import { componentStylesheet } from "../../util/componentCss"
 import { collectIcons, iconSpriteSvg } from "../../util/icons"
+import { isOffline, offlineLinksScript } from "../../util/offline"
 
 /**
  * Content hash for cache-busting file names (`postscript-<hash>.js`). Not a password or security
@@ -88,13 +89,15 @@ function getComponentResources(ctx: BuildCtx): ComponentResources {
   }
 }
 
-async function joinScripts(scripts: string[]): Promise<string> {
+async function joinScripts(scripts: string[], classic = false): Promise<string> {
   // wrap with iife to prevent scope collision
   const script = scripts.map((script) => `(function () {${script}})();`).join("\n")
 
-  // minify with esbuild
+  // minify with esbuild; `classic`: for a classic script, where module-only syntax such as
+  // `import.meta` (e.g. in a library's Node code path) is a syntax error
   const res = await transpile(script, {
     minify: true,
+    ...(classic ? { format: "iife" as const } : {}),
   })
 
   return res.code
@@ -103,8 +106,12 @@ async function joinScripts(scripts: string[]): Promise<string> {
 function addGlobalPageResources(ctx: BuildCtx, componentResources: ComponentResources) {
   const cfg = ctx.cfg.configuration
 
+  // offline builds (util/offline.ts) have no SPA navigation, popovers or prefetching: all
+  // three fetch pages, which a browser blocks for a site opened from disk
+  const offline = isOffline(ctx.argv)
+
   // popovers
-  if (cfg.enablePopovers) {
+  if (cfg.enablePopovers && !offline) {
     componentResources.afterDOMLoaded.push(popoverScript)
     componentResources.css.push(popoverStyle)
   }
@@ -285,7 +292,7 @@ function addGlobalPageResources(ctx: BuildCtx, componentResources: ComponentReso
   // settings lead the same script, since the other scripts load in parallel.
   // (`prefetch: false` in YAML means off as well)
   const prefetch = (cfg.prefetch as unknown) === false ? "off" : (cfg.prefetch ?? "viewport")
-  if (prefetch !== "off") {
+  if (prefetch !== "off" && !offline) {
     componentResources.afterDOMLoaded.push(
       `window.__quartzPrefetchMode = ${js(prefetch)};\n` +
         `window.__quartzSpa = ${cfg.enableSPA ? "true" : "false"};\n` +
@@ -293,7 +300,7 @@ function addGlobalPageResources(ctx: BuildCtx, componentResources: ComponentReso
     )
   }
 
-  if (cfg.enableSPA) {
+  if (cfg.enableSPA && !offline) {
     componentResources.afterDOMLoaded.push(spaRouterScript)
   } else {
     componentResources.afterDOMLoaded.push(`
@@ -302,6 +309,8 @@ function addGlobalPageResources(ctx: BuildCtx, componentResources: ComponentReso
       const event = new CustomEvent("nav", { detail: { url: document.body.dataset.slug } })
       document.dispatchEvent(event)
     `)
+    // links to pages' .html files, also those scripts create
+    if (offline) componentResources.afterDOMLoaded.push(offlineLinksScript)
   }
 }
 
@@ -386,9 +395,10 @@ export const ComponentResources: QuartzEmitterPlugin = () => {
       const prescript = await joinScripts(componentResources.beforeDOMLoaded)
 
       let postscript: string
-      if (!useHashing) {
-        // Serve mode: monolithic IIFE bundle for fast rebuilds
-        postscript = await joinScripts(componentResources.afterDOMLoaded)
+      if (!useHashing || isOffline(ctx.argv)) {
+        // Serve mode: monolithic IIFE bundle for fast rebuilds. Offline builds too: a browser
+        // doesn't load module scripts (the orchestrator) from disk
+        postscript = await joinScripts(componentResources.afterDOMLoaded, isOffline(ctx.argv))
       } else {
         // Production: emit each afterDOMLoaded script as an individual cached file,
         // then generate an orchestrator that imports them with correct ordering.
@@ -503,6 +513,8 @@ export const ComponentResources: QuartzEmitterPlugin = () => {
 
       for (const jsResource of resources.js) {
         if (jsResource.contentType !== "inline") continue
+        // a module script loaded from a file doesn't run on a site opened from disk; inline, it does
+        if (isOffline(ctx.argv) && jsResource.moduleType === "module") continue
 
         const minified = await joinScripts([jsResource.script])
         const hash = hashContent(minified)
@@ -540,7 +552,8 @@ export const ComponentResources: QuartzEmitterPlugin = () => {
 
       // the components' icons, in one file every page uses (util/icons.ts)
       ctx.iconSprite = undefined
-      if (componentResources.icons.size > 0) {
+      // offline, the icons stay inline: the page needs nothing else, and the gain is in transfer
+      if (componentResources.icons.size > 0 && !isOffline(ctx.argv)) {
         const sprite = iconSpriteSvg(componentResources.icons)
         const spriteSlug = useHashing ? `static/icons-${hashContent(sprite)}` : "static/icons"
         ctx.iconSprite = { file: `${spriteSlug}.svg`, names: [...componentResources.icons.keys()] }
