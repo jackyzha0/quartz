@@ -23,6 +23,12 @@ export type QuartzComponent = ((props: QuartzComponentProps) => any) & {
   css?: StringResource
   beforeDOMLoaded?: StringResource
   afterDOMLoaded?: StringResource
+  /**
+   * The drawings of the icons the component renders as `<svg data-icon="<name>">`, by name
+   * (prefixed with the plugin's name): the `<svg>`'s children without its `<title>`, as JSX or
+   * markup. They are served from one shared file; see util/icons.ts.
+   */
+  icons?: Record<string, unknown>
 }
 
 export type QuartzComponentConstructor<Options extends object | undefined = undefined> = (

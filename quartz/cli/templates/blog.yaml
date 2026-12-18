@@ -60,11 +60,8 @@ plugins:
   - source: "@quartz-community/syntax-highlighting"
     enabled: true
     options:
-      theme:
-        light: github-light
-        dark: github-dark
-      keepBackground: false
-    order: 20
+      engine: opal
+    order: 60
   - source: "@quartz-community/obsidian-flavored-markdown"
     enabled: true
     options:
@@ -281,12 +278,12 @@ layout:
     folder:
       exclude:
         - reader-mode
-      positions:
-        right: []
+        - graph
+        - backlinks
     tag:
       exclude:
         - reader-mode
-      positions:
-        right: []
+        - graph
+        - backlinks
     canvas: {}
     bases: {}

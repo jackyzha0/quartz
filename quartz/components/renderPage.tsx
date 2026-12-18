@@ -24,6 +24,14 @@ import { resolveFrame } from "./frames"
 import type { PageTreeTransforms, TreeTransform } from "../plugins/types"
 import { blockOf, createIdScopes, scopeTranscludedIds, sliceWithFootnotes } from "./transcludeScope"
 import type { BuildCtx } from "../util/ctx"
+import { iconSpriteHref, renderWithIconSprite } from "../util/icons"
+import {
+  isOffline,
+  OFFLINE_CONTENT_INDEX_GLOBAL,
+  pageSlugs,
+  withOfflineLinks,
+} from "../util/offline"
+import { OFFLINE_ASSETS_SCRIPT } from "../util/offlineAssets"
 
 interface RenderComponents {
   head: QuartzComponent
@@ -114,10 +122,20 @@ export function pageResources(
   // static/contentIndex.json is emitted by the content-index plugin, which may be disabled.
   // Resolve to an empty index instead of rejecting so consumers (search, explorer, graph, …)
   // degrade gracefully rather than throwing uncaught errors on every page.
+  // Offline, the index comes from static/contentIndex.js, loaded with a <script>: a browser
+  // blocks fetch() on a site opened from disk.
+  const offlineIndexPath = joinSegments(baseDir, "static/contentIndex.js")
+  const fetchData = isOffline(ctx?.argv)
+    ? `const fetchData = new Promise((resolve) => {` +
+      `const s = document.createElement("script"); s.src = "${offlineIndexPath}";` +
+      `s.onload = () => resolve(window.${OFFLINE_CONTENT_INDEX_GLOBAL} ?? {});` +
+      `s.onerror = () => { console.warn("[Quartz] Could not load ${offlineIndexPath}; is configuration.contentIndex disabled?"); resolve({}) };` +
+      `document.head.appendChild(s) });`
+    : `const fetchData = fetch("${contentIndexPath}")` +
+      `.then(r => { if (!r.ok) throw new Error("HTTP " + r.status); return r.json() })` +
+      `.catch(e => { console.warn("[Quartz] Could not load ${contentIndexPath} (" + e.message + "); is configuration.contentIndex disabled?"); return {} });`
   const contentIndexScript =
-    `const fetchData = fetch("${contentIndexPath}")` +
-    `.then(r => { if (!r.ok) throw new Error("HTTP " + r.status); return r.json() })` +
-    `.catch(e => { console.warn("[Quartz] Could not load ${contentIndexPath} (" + e.message + "); is configuration.contentIndex disabled?"); return {} });` +
+    fetchData +
     // Absolute URL of static/ (plugin assets live in static/plugins/<to>). Resolved once on the
     // first page, so it stays valid across SPA navigations.
     `window.quartzStaticUrl = new URL(${JSON.stringify(joinSegments(baseDir, "static") + "/")}, location.href).href` +
@@ -132,6 +150,16 @@ export function pageResources(
       ...resolvedCss,
     ],
     js: [
+      // offline: first, the map of CDN resources scripts load to their local copies
+      ...(isOffline(ctx?.argv)
+        ? [
+            {
+              src: joinSegments(baseDir, OFFLINE_ASSETS_SCRIPT),
+              loadTime: "beforeDOMReady" as const,
+              contentType: "external" as const,
+            },
+          ]
+        : []),
       {
         src: joinSegments(baseDir, prescriptFile),
         loadTime: "beforeDOMReady",
@@ -151,7 +179,10 @@ export function pageResources(
   resources.js.push({
     src: joinSegments(baseDir, postscriptFile),
     loadTime: "afterDOMReady",
-    moduleType: "module",
+    // offline, a classic script (a browser doesn't load module scripts from disk), deferred:
+    // like the module it replaces, it runs after the plugins' module scripts (kept inline
+    // offline), so their `nav` listeners are registered before its first `nav`
+    ...(isOffline(ctx?.argv) ? { defer: true } : { moduleType: "module" as const }),
     contentType: "external",
   })
 
@@ -485,5 +516,13 @@ export function renderPage(
     </html>
   )
 
-  return "<!DOCTYPE html>\n" + render(doc)
+  // the components' icons draw from the shared icon file (util/icons.ts)
+  const ctx = componentData.ctx
+  // offline builds link to the pages' .html files (util/offline.ts)
+  const html = renderWithIconSprite(ctx.iconSprite, iconSpriteHref(ctx, slug), () =>
+    isOffline(ctx.argv)
+      ? withOfflineLinks(true, slug, pageSlugs(ctx), () => render(doc))
+      : render(doc),
+  )
+  return "<!DOCTYPE html>\n" + html
 }
