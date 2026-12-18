@@ -28,6 +28,39 @@ npx quartz plugin install --latest
 
 See the [[upgrade|CLI reference for upgrade]] for more details on available flags.
 
+## Upgrading from 5.5 to 5.6
+
+```bash
+npx quartz upgrade
+npx quartz plugin install --latest
+```
+
+### Changes you may notice
+
+- **Folder and tag pages show the table of contents of their index note** (`content/<folder>/index.md`, `content/tags/<tag>/index.md`). The default layout used to clear the whole right sidebar on these pages (`positions: { right: [] }`), which took the [[TableOfContents|table of contents]] with it; it now leaves out only the graph and backlinks. A generated folder or tag page (without an index note) has no headings, so its right sidebar stays empty. On tag pages this also needs the latest [[TagPage]] (`npx quartz plugin install --latest`), which passes the index note's table of contents to the page. Any other component you placed in the right sidebar now appears on these pages too.
+
+  A configuration with `extends: default` and no `folder` or `tag` entry under `layout.byPageType` gets this with the upgrade. A configuration created with `npx quartz create` (or one that lists these page types itself) keeps the old layout until you edit it: under `layout.byPageType`, replace
+
+  ```yaml
+  folder:
+    exclude:
+      - reader-mode
+    positions:
+      right: []
+  ```
+
+  with
+
+  ```yaml
+  folder:
+    exclude:
+      - reader-mode
+      - graph
+      - backlinks
+  ```
+
+  and do the same for `tag`. See [[layout#Per-page-type overrides|Layout]].
+
 ## Upgrading from 5.4 to 5.5
 
 ```bash
