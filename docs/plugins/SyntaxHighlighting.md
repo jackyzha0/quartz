@@ -33,7 +33,7 @@ To change the colours with Opal, set the `--code-*` variables in your custom sty
   enabled: true
   options:
     engine: opal
-  order: 20
+  order: 60
 ```
 
 To highlight with Shiki instead:
@@ -47,7 +47,7 @@ To highlight with Shiki instead:
       light: github-light
       dark: github-dark
     keepBackground: false
-  order: 20
+  order: 60
 ```
 
 ## API

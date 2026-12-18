@@ -60,7 +60,7 @@ plugins:
     enabled: true
     options:
       engine: opal
-    order: 20
+    order: 60
   - source: "@quartz-community/github-flavored-markdown"
     enabled: true
     order: 30
