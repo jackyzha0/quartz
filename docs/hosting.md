@@ -92,6 +92,18 @@ jobs:
           key: ${{ runner.os }}-plugins-${{ hashFiles('quartz.lock.json') }}
           restore-keys: |
             ${{ runner.os }}-plugins-
+      # social images, Node's compile cache and fonts from the last build: without them every
+      # page's image is drawn again, several times the build's CPU
+      - name: Cache Quartz build
+        uses: actions/cache@v6
+        with:
+          path: |
+            quartz/.quartz-cache/og-images
+            quartz/.quartz-cache/node-compile-cache
+            quartz/.quartz-cache/fonts
+          key: ${{ runner.os }}-quartz-build-${{ github.run_id }}
+          restore-keys: |
+            ${{ runner.os }}-quartz-build-
       - name: Install Dependencies
         run: npm ci
       - name: Install Quartz plugins
@@ -232,6 +244,12 @@ cache:
   - key: plugins-$CI_COMMIT_REF_SLUG
     paths:
       - .quartz/plugins/
+  # social images, Node's compile cache and fonts from the last build
+  - key: quartz-build-$CI_COMMIT_REF_SLUG
+    paths:
+      - quartz/.quartz-cache/og-images/
+      - quartz/.quartz-cache/node-compile-cache/
+      - quartz/.quartz-cache/fonts/
 
 build:
   stage: build
