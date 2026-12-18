@@ -6,12 +6,9 @@ tags:
 
 Syntax highlighting in Quartz is completely done at build-time. This means that Quartz only ships pre-calculated CSS to highlight the right words so there is no heavy client-side bundle that does the syntax highlighting.
 
-And, unlike some client-side highlighters, it has a full TextMate parser grammar instead of using Regexes, allowing for highly accurate code highlighting.
+By default, code is highlighted the way Obsidian highlights it, with [Opal](https://github.com/quartz-community/opal): the same tokens as Obsidian for every language Obsidian highlights, coloured with Obsidian's code colours. An Obsidian theme therefore colours your code as it does in Obsidian, and a language Obsidian doesn't highlight stays plain text, as in Obsidian. [Rehype Pretty Code](https://rehype-pretty.pages.dev/) adds titles, line numbers and highlighted lines and words, described below.
 
-In short, it generates HTML that looks exactly like your code in an editor like VS Code. Under the hood, it's powered by [Rehype Pretty Code](https://rehype-pretty-code.netlify.app/) which uses [Shiki](https://github.com/shikijs/shiki).
-
-> [!warning]
-> Syntax highlighting does have an impact on build speed if you have a lot of code snippets in your notes.
+If you prefer the look of a code editor, [Shiki](https://shiki.style/) and its themes are available too: see [[SyntaxHighlighting]].
 
 ## Formatting
 
