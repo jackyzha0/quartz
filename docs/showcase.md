@@ -22,3 +22,4 @@ Want to see what Quartz can do? Here are some cool community gardens:
 - [Eledah's Crystalline](https://blog.eledah.ir/)
 - [🌓 Projects & Privacy - FOSS, tech, law](https://be-far.com)
 - [Software Engineering Notes - DevBook](https://devbook.zip/)
+- [YuNing's Thought](https://blog.ynchen.me/)
