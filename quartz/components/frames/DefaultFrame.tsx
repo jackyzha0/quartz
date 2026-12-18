@@ -11,6 +11,7 @@ const Header = HeaderConstructor()
  */
 export const DefaultFrame: PageFrame = {
   name: "default",
+  slots: ["header", "beforeBody", "left", "right", "afterBody", "footer"],
   render({
     componentData,
     header,

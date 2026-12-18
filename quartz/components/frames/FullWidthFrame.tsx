@@ -13,6 +13,7 @@ const Header = HeaderConstructor()
  */
 export const FullWidthFrame: PageFrame = {
   name: "full-width",
+  slots: ["header", "beforeBody", "afterBody", "footer"],
   render({
     componentData,
     header,
