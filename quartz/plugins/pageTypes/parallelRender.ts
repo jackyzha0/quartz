@@ -128,6 +128,7 @@ export function encodeSite(
       hashedResourceNames: ctx.hashedResourceNames,
       componentCssMap: ctx.componentCssMap,
       extractedInlineResources: ctx.extractedInlineResources,
+      iconSprite: ctx.iconSprite,
     },
     ctxVirtualPages: ctx.virtualPages.flatMap(([, vfile]) => {
       const i = virtualIndex.get(vfile.data)
@@ -311,7 +312,8 @@ async function loadSite(cfg: BuildCtx["cfg"], shared: SharedArrayBuffer, key: st
   const contentData = index.content.map((d, i) => lazy(d, i))
   const virtualData = index.virtual.map((v, i) => lazy(v.data, index.content.length + i))
 
-  const { hashedResourceNames, componentCssMap, extractedInlineResources, ...rest } = index.ctx
+  const { hashedResourceNames, componentCssMap, extractedInlineResources, iconSprite, ...rest } =
+    index.ctx
   const ctx = { ...rest, cfg, virtualPages: [] } as unknown as BuildCtx
   ctx.virtualPages = index.ctxVirtualPages.map((i) => {
     const item = [undefined, { data: virtualData[i] }] as unknown as ProcessedContent
@@ -326,7 +328,7 @@ async function loadSite(cfg: BuildCtx["cfg"], shared: SharedArrayBuffer, key: st
   })
   // as in emitContent: the plugins' resources are gathered before ComponentResources runs
   const resources = getStaticResourcesFromPlugins(ctx)
-  Object.assign(ctx, { hashedResourceNames, componentCssMap, extractedInlineResources })
+  Object.assign(ctx, { hashedResourceNames, componentCssMap, extractedInlineResources, iconSprite })
   const pageTypes = [...getPageTypes(ctx)].sort((a, b) => (b.priority ?? 0) - (a.priority ?? 0))
   const byName = new Map(pageTypes.map((pt) => [pt.name, pt]))
   const dispatcher = cfg.plugins.emitters.find((e) => e.name === "PageTypeDispatcher")

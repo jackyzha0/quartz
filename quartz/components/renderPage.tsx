@@ -24,6 +24,7 @@ import { resolveFrame } from "./frames"
 import type { PageTreeTransforms, TreeTransform } from "../plugins/types"
 import { blockOf, createIdScopes, scopeTranscludedIds, sliceWithFootnotes } from "./transcludeScope"
 import type { BuildCtx } from "../util/ctx"
+import { iconSpriteHref, renderWithIconSprite } from "../util/icons"
 
 interface RenderComponents {
   head: QuartzComponent
@@ -485,5 +486,8 @@ export function renderPage(
     </html>
   )
 
-  return "<!DOCTYPE html>\n" + render(doc)
+  // the components' icons draw from the shared icon file (util/icons.ts)
+  const ctx = componentData.ctx
+  const html = renderWithIconSprite(ctx.iconSprite, iconSpriteHref(ctx, slug), () => render(doc))
+  return "<!DOCTYPE html>\n" + html
 }
