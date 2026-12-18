@@ -62,7 +62,7 @@ plugins:
     enabled: true
     options:
       engine: opal
-    order: 20
+    order: 60
   - source: "@quartz-community/obsidian-flavored-markdown"
     enabled: true
     options:
