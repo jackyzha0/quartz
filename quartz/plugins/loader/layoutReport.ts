@@ -10,6 +10,8 @@ import { isMainThread } from "node:worker_threads"
 import { recordDiagnostic } from "../../util/diagnostics"
 import { styleText } from "util"
 import type { LayoutPosition } from "./types"
+import { DefaultFrame, FullWidthFrame, MinimalFrame, frameRegistry } from "../../components/frames"
+import type { PageFrame } from "../../components/frames"
 
 export const LAYOUT_SLOTS: readonly LayoutPosition[] = [
   "header",
@@ -164,11 +166,34 @@ function formatSlots(placements: LayoutPlacement[], indent: string, onlySlots?: 
   return lines
 }
 
-/** Slots the built-in frames leave out (plugin frames are not known here). */
-const BUILTIN_FRAME_IGNORED_SLOTS: Record<string, LayoutPosition[]> = {
-  default: [],
-  "full-width": ["left", "right"],
-  minimal: ["header", "beforeBody", "afterBody", "left", "right"],
+const BUILTIN_FRAMES: Record<string, PageFrame> = {
+  default: DefaultFrame,
+  "full-width": FullWidthFrame,
+  minimal: MinimalFrame,
+}
+
+/**
+ * What the report says about a frame's slots: the slots it doesn't render, with the components
+ * placed in them (`placements`: the page type's effective layout), or that it doesn't declare
+ * them (`PageFrame.slots`), or that no frame of that name is registered.
+ */
+export function frameSlotNotes(frameName: string, placements: LayoutPlacement[]): string[] {
+  const frame = frameRegistry.get(frameName)?.frame ?? BUILTIN_FRAMES[frameName]
+  if (!frame) return [`! no frame "${frameName}" is registered: the default frame is used`]
+  if (!frame.slots) {
+    return [
+      `note: the "${frameName}" frame doesn't declare which slots it renders (PageFrame.slots)`,
+    ]
+  }
+  const ignored = LAYOUT_SLOTS.filter((slot) => !frame.slots!.includes(slot))
+  if (ignored.length === 0) return []
+  const notes = [`note: the "${frameName}" frame does not render: ${ignored.join(", ")}`]
+  const hidden = ignored.flatMap((slot) => {
+    const plugins = placements.filter((p) => p.slot === slot).map((p) => p.plugin)
+    return plugins.length ? [`${slot}: ${plugins.join(", ")}`] : []
+  })
+  if (hidden.length) notes.push(`not shown on these pages: ${hidden.join("; ")}`)
+  return notes
 }
 
 export interface PageTypeSummary {
@@ -208,10 +233,13 @@ export function formatLayoutReport(report: LayoutReport, pageTypes?: PageTypeSum
     const frame = info?.template ?? pt.frame ?? "default"
     const frameSource = info?.template ? "byPageType.template" : pt.frame ? "page type" : "fallback"
     lines.push(`  ${pt.label}: frame "${frame}" (${frameSource})`)
-    const ignored = BUILTIN_FRAME_IGNORED_SLOTS[frame]
-    if (ignored?.length) {
-      lines.push(`    note: the "${frame}" frame does not render: ${ignored.join(", ")}`)
-    }
+    // the page type's layout: its own placements in the slots it customized, else the defaults
+    const customized = info?.customizedSlots ?? []
+    const effective = [
+      ...report.defaults.filter((p) => !customized.includes(p.slot)),
+      ...(info?.placements ?? []).filter((p) => customized.includes(p.slot)),
+    ]
+    for (const note of frameSlotNotes(frame, effective)) lines.push(`    ${note}`)
     if (pageTypes && !known.has(pt.key)) {
       lines.push(
         `    ! no enabled page type uses layout key "${pt.key}" — this override has no effect`,
