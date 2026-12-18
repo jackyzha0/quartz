@@ -26,6 +26,7 @@ import { Features, transform } from "lightningcss"
 import { transform as transpile } from "esbuild"
 import { write } from "./helpers"
 import { componentStylesheet } from "../../util/componentCss"
+import { collectIcons, iconSpriteSvg } from "../../util/icons"
 
 /**
  * Content hash for cache-busting file names (`postscript-<hash>.js`). Not a password or security
@@ -40,6 +41,8 @@ type ComponentResources = {
   beforeDOMLoaded: string[]
   afterDOMLoaded: string[]
   componentCssStrings: Set<string>
+  /** Icon name → drawing, from every component's `icons` (util/icons.ts). */
+  icons: Map<string, string>
   /** Component CSS → the component that brought it, to name it in warnings. */
   cssOwners: Map<string, string>
 }
@@ -81,6 +84,7 @@ function getComponentResources(ctx: BuildCtx): ComponentResources {
     afterDOMLoaded: [...componentResources.afterDOMLoaded],
     componentCssStrings: new Set(componentResources.css),
     cssOwners,
+    icons: collectIcons(allComponents),
   }
 }
 
@@ -532,6 +536,15 @@ export const ComponentResources: QuartzEmitterPlugin = () => {
         "index.css": `${cssSlug}.css`,
         "prescript.js": `${prescriptSlug}.js`,
         "postscript.js": `${postscriptSlug}.js`,
+      }
+
+      // the components' icons, in one file every page uses (util/icons.ts)
+      ctx.iconSprite = undefined
+      if (componentResources.icons.size > 0) {
+        const sprite = iconSpriteSvg(componentResources.icons)
+        const spriteSlug = useHashing ? `static/icons-${hashContent(sprite)}` : "static/icons"
+        ctx.iconSprite = { file: `${spriteSlug}.svg`, names: [...componentResources.icons.keys()] }
+        yield write({ ctx, slug: spriteSlug as FullSlug, ext: ".svg", content: sprite })
       }
 
       yield write({

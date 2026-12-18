@@ -5,6 +5,7 @@ import { googleFontHref, googleFontSubsetHref } from "../util/theme"
 import { QuartzComponent, QuartzComponentConstructor, QuartzComponentProps } from "./types"
 import { unescapeHTML } from "../util/escape"
 import { realDate } from "../util/dates"
+import { ICON_SPRITE_PRELOAD_ATTR, iconSpriteHref } from "../util/icons"
 
 export default (() => {
   const Head: QuartzComponent = ({
@@ -52,6 +53,7 @@ export default (() => {
     const ogImageDefaultPath = `https://${cfg.baseUrl}/static/og-image.png`
 
     const coreStylesheet = css[0]?.content
+    const iconSprite = iconSpriteHref(ctx, fileData.slug!)
     const coreScript = js.find(
       (r) => r.loadTime === "beforeDOMReady" && r.contentType === "external",
     )
@@ -63,6 +65,17 @@ export default (() => {
         {coreStylesheet && <link rel="preload" href={coreStylesheet} as="style" />}
         {coreScript && coreScript.contentType === "external" && (
           <link rel="preload" href={coreScript.src} as="script" />
+        )}
+        {iconSprite && (
+          // without it, the icons appear a round trip after the page on a first visit; removed
+          // from a page without icons (renderWithIconSprite)
+          <link
+            rel="preload"
+            href={iconSprite}
+            as="image"
+            type="image/svg+xml"
+            {...{ [ICON_SPRITE_PRELOAD_ATTR]: "" }}
+          />
         )}
         {cfg.theme.cdnCaching && cfg.theme.fontOrigin === "googleFonts" && !fontsPluginOn && (
           <>

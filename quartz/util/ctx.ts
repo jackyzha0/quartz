@@ -1,3 +1,4 @@
+import type { IconSprite } from "./icons"
 import { QuartzConfig } from "../cfg"
 import { ProcessedContent, QuartzPluginData } from "../plugins/vfile"
 import { FileTrieNode } from "./fileTrie"
@@ -64,6 +65,8 @@ export interface BuildCtx {
   removedPages?: ReadonlyMap<string, string>
   /** Content-hashed asset filenames, populated by ComponentResources emitter */
   hashedResourceNames?: HashedResourceNames
+  /** The shared icon file and the icons in it (util/icons.ts). Populated by ComponentResources. */
+  iconSprite?: IconSprite
   /** Maps CSS content strings to their emitted hashed filenames. Populated by ComponentResources. */
   componentCssMap?: Map<string, string>
   /** Maps inline CSS/JS content to extracted external file paths. Populated by ComponentResources. */
