@@ -102,13 +102,13 @@ layout:
     folder:
       exclude:
         - reader-mode
-      positions:
-        right: []
+        - graph
+        - backlinks
     tag:
       exclude:
         - reader-mode
-      positions:
-        right: []
+        - graph
+        - backlinks
     "404":
       positions:
         beforeBody: []
