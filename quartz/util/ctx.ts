@@ -17,6 +17,8 @@ export interface Argv {
   /** `--serve`: the path the dev server serves the site under ("" or e.g. "/docs"). */
   baseDir?: string
   concurrency?: number
+  /** `--offline`: a site that works opened from disk, without a server (util/offline.ts). */
+  offline?: boolean
 }
 
 export type BuildTimeTrieData = QuartzPluginData & {

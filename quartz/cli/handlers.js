@@ -333,6 +333,13 @@ export async function handleBuild(argv) {
     process.exit(1)
   }
 
+  if (argv.offline && argv.serve) {
+    console.error(
+      "--offline builds a site to open from disk, and --serve serves one over HTTP: use one of them",
+    )
+    process.exit(1)
+  }
+
   if (argv.serve) {
     argv.watch = true
   }
