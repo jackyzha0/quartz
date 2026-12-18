@@ -103,9 +103,11 @@ Then open `offline-site/index.html` in a browser. An offline build:
 - links to the pages' `.html` files (`folder/index.html` for folders), also in links that scripts create (the explorer, search, the graph);
 - loads its scripts as classic scripts, and the search index with a `<script>` (`static/contentIndex.js`);
 - has no SPA navigation, link previews (popovers) or prefetching: each link loads its page;
-- draws icons inline instead of from the shared icon file.
+- draws icons inline instead of from the shared icon file;
+- bundles what pages load from the internet, so the site works without a network: Google Fonts are self-hosted, and stylesheets and scripts from a CDN (KaTeX's styles and fonts, the graph's libraries, the diagram renderer) are saved in `static/offline/`. They're downloaded at build time and kept in `.quartz-cache/offline-assets/`; one that can't be downloaded keeps loading from the internet, with a warning;
+- has no analytics.
 
-Resources that come from the internet, such as Google Fonts and KaTeX's styles, still load from it: without a network, text falls back to the system fonts and math is unstyled. Mermaid diagrams also need it: a browser doesn't load script modules from disk, so their renderer comes from its CDN. `--offline` can't be combined with `--serve`.
+`--offline` can't be combined with `--serve`.
 
 ### In CI
 

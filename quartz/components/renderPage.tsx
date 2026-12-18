@@ -31,6 +31,7 @@ import {
   pageSlugs,
   withOfflineLinks,
 } from "../util/offline"
+import { OFFLINE_ASSETS_SCRIPT } from "../util/offlineAssets"
 
 interface RenderComponents {
   head: QuartzComponent
@@ -149,6 +150,16 @@ export function pageResources(
       ...resolvedCss,
     ],
     js: [
+      // offline: first, the map of CDN resources scripts load to their local copies
+      ...(isOffline(ctx?.argv)
+        ? [
+            {
+              src: joinSegments(baseDir, OFFLINE_ASSETS_SCRIPT),
+              loadTime: "beforeDOMReady" as const,
+              contentType: "external" as const,
+            },
+          ]
+        : []),
       {
         src: joinSegments(baseDir, prescriptFile),
         loadTime: "beforeDOMReady",

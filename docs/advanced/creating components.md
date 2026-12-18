@@ -184,6 +184,13 @@ In each page, the drawing of an `<svg data-icon>` is replaced with a `<use>` of 
 - Keep icons in a page's content (what transformers add to the article) inline: the content also goes into RSS feeds, where the shared file isn't available.
 - Quartz versions before 5.6 ignore `.icons` and `data-icon`, so the icon stays inline there: no `quartzVersion` requirement is needed.
 
+#### Offline builds
+
+A site built with [[cli/build#Offline sites|`--offline`]] is opened from disk, maybe without a network, and sets `window.quartzOffline` to `true`. A browser there doesn't load script modules from files or fetch files, and Quartz bundles the stylesheets and scripts a page loads from a CDN (jsDelivr, unpkg, cdnjs), also those your script inserts as `<script src>` or `<link rel="stylesheet">` with a complete URL written in it. To support offline sites:
+
+- load a library as a classic script (`<script src="https://cdn.jsdelivr.net/npm/…/lib.min.js">`), not with `import()`: Quartz serves its copy;
+- check `window.quartzOffline` to pick a classic build of what you would import, as obsidian-flavored-markdown does for its diagram renderer.
+
 ### Internationalization
 
 Component plugins should use the i18n pattern for any user-facing strings. See [[making plugins#Internationalization (i18n)]] for the full setup guide.

@@ -4,6 +4,7 @@ import { createRequire } from "node:module"
 import { h } from "preact"
 import { FontsConfig, FontSpecification } from "../../cfg"
 import { BuildCtx } from "../../util/ctx"
+import { isOffline } from "../../util/offline"
 import { FilePath, FullSlug, pathToRoot } from "../../util/path"
 import { CSSResource } from "../../util/resources"
 import { QuartzEmitterPlugin } from "../types"
@@ -373,6 +374,12 @@ export function buildUnlayeredCSS(
 
 export const Fonts: QuartzEmitterPlugin<FontsConfig> = (userOpts) => {
   const options: FontsConfig = { ...fontsDefaults, ...userOpts }
+  // an offline build (`--offline`, util/offline.ts) self-hosts what would load from Google
+  // Fonts, so the site has its fonts without a network
+  const originFor = (ctx: BuildCtx): FontOrigin => {
+    const origin = fontOriginOf(options, themeOf(ctx))
+    return origin === "googleFonts" && isOffline(ctx.argv) ? "selfHosted" : origin
+  }
   if (options.fontOrigin === undefined || options.fontOrigin === "googleFonts") validate(options)
 
   return {
@@ -388,7 +395,7 @@ export const Fonts: QuartzEmitterPlugin<FontsConfig> = (userOpts) => {
       if (unlayered) css.push({ content: unlayered, inline: true })
 
       let additionalHead: unknown[] = []
-      const origin = fontOriginOf(options, themeOf(ctx))
+      const origin = originFor(ctx)
       if (origin === "googleFonts") {
         const href = googleFontHref(resolveFontSpecs(options, typography))
         additionalHead = [
@@ -413,7 +420,7 @@ export const Fonts: QuartzEmitterPlugin<FontsConfig> = (userOpts) => {
       return { css, js: [], additionalHead: additionalHead as never }
     },
     async emit(ctx) {
-      if (fontOriginOf(options, themeOf(ctx)) !== "selfHosted") return []
+      if (originFor(ctx) !== "selfHosted") return []
       const href = googleFontHref(resolveFontSpecs(options, readConfiguredTypography(ctx)))
       const res = await fetch(href)
       if (!res.ok)
