@@ -1,5 +1,5 @@
 ---
-title: Backlinks
+title: Backlinks Pane
 tags:
   - component
 ---

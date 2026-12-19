@@ -1,5 +1,5 @@
 ---
-title: Comments
+title: Comment Section
 tags:
   - component
 ---
