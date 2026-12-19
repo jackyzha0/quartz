@@ -1,10 +1,22 @@
 import type { AIChatStrings } from "../../i18n"
 import { ChatStore, isPending } from "../../client/store"
 import { findQuote, makeQuote } from "../../client/quote"
-import { ApiError, apply, chat, reject, reset } from "../../client/api"
+import {
+  ApiError,
+  apply,
+  chat,
+  fetchPatch,
+  getVersion,
+  listVersions,
+  reject,
+  reset,
+  restore,
+} from "../../client/api"
+import type { VersionDetail } from "../../client/api"
+import { formatDelta, versionTitle } from "../../client/history"
 import { parseDiff } from "../../client/diffview"
 import { MAX_COMMENT_CHARS } from "../../client/types"
-import type { Annotation, AnnotationInput, Proposal } from "../../client/types"
+import type { Annotation, AnnotationInput, Proposal, VersionMeta } from "../../client/types"
 
 type Config = { slug: string; title: string; baseUrl: string; strings: AIChatStrings }
 
@@ -209,6 +221,38 @@ function mount(root: HTMLElement, cfg: Config) {
     "aria-label": t.newConversation,
     text: "＋",
   })
+  const historyBtn = h("button", {
+    type: "button",
+    class: "aichat-icon-btn aichat-history-btn",
+    title: t.history,
+    "aria-label": t.history,
+    text: "⟲",
+  })
+  const historyClose = h("button", {
+    type: "button",
+    class: "aichat-icon-btn",
+    title: t.close,
+    "aria-label": t.close,
+    text: "×",
+  })
+  const patchBtn = h("button", { type: "button", class: "aichat-btn", text: t.downloadPatch })
+  const historyBody = h("div", { class: "aichat-history-body", "aria-live": "polite" })
+  const historyPanel = h(
+    "section",
+    { class: "aichat-history", "aria-label": t.historyTitle, hidden: true },
+    h(
+      "header",
+      { class: "aichat-header" },
+      h(
+        "div",
+        { class: "aichat-heading" },
+        h("strong", { text: t.historyTitle }),
+        h("span", { class: "aichat-page", text: cfg.title }),
+      ),
+      h("div", { class: "aichat-header-actions" }, patchBtn, historyClose),
+    ),
+    historyBody,
+  )
   const closeBtn = h("button", {
     type: "button",
     class: "aichat-icon-btn aichat-close",
@@ -255,12 +299,13 @@ function mount(root: HTMLElement, cfg: Config) {
         h("strong", { text: t.title }),
         h("span", { class: "aichat-page", text: cfg.title }),
       ),
-      h("div", { class: "aichat-header-actions" }, newBtn, closeBtn),
+      h("div", { class: "aichat-header-actions" }, historyBtn, newBtn, closeBtn),
     ),
     messages,
     confirmBar,
     chips,
     form,
+    historyPanel,
   )
 
   // ---- selection button, comment popover, annotation tooltip ----
@@ -514,6 +559,173 @@ function mount(root: HTMLElement, cfg: Config) {
     return card
   }
 
+  // ---- history (versions of this page in this session) ----
+  let historyOpen = false
+  let hist: { versions: VersionMeta[]; head: number } | null = null
+  let selected: number | null = null
+  let detail: VersionDetail | null = null
+  let histError = ""
+  let histNote = ""
+  let histBusy = false
+  const sid = () => store.sessionId()
+  const errText = (e: unknown) => (e instanceof Error ? e.message : String(e))
+
+  async function loadHistory() {
+    histError = ""
+    try {
+      const list = await listVersions(cfg.baseUrl, sid(), slug)
+      hist = { versions: list.versions, head: list.head }
+    } catch (e) {
+      histError = `${t.historyFailed} ${errText(e)}`
+    }
+    renderHistory()
+  }
+
+  function openHistory() {
+    historyOpen = true
+    selected = null
+    detail = null
+    histNote = ""
+    hist = null
+    render()
+    renderHistory()
+    void loadHistory()
+    historyClose.focus()
+  }
+
+  function closeHistory() {
+    historyOpen = false
+    render()
+    historyBtn.focus()
+  }
+
+  async function selectVersion(n: number) {
+    selected = selected === n ? null : n
+    detail = null
+    renderHistory()
+    if (selected === null) return
+    try {
+      const d = await getVersion(cfg.baseUrl, sid(), slug, n)
+      if (selected === n) detail = d
+    } catch (e) {
+      histError = `${t.historyFailed} ${errText(e)}`
+    }
+    renderHistory()
+  }
+
+  async function restoreVersion(n: number) {
+    if (histBusy) return
+    histBusy = true
+    histError = ""
+    histNote = ""
+    renderHistory()
+    try {
+      const res = await restore(cfg.baseUrl, sid(), slug, n)
+      const head = res.versions[res.versions.length - 1]?.n ?? res.version
+      hist = { versions: res.versions, head }
+      selected = null
+      detail = null
+      histNote = t.restoredHint
+    } catch (e) {
+      histError = errText(e)
+    } finally {
+      histBusy = false
+      renderHistory()
+    }
+  }
+
+  async function downloadPatch() {
+    histError = ""
+    histNote = ""
+    try {
+      const text = await fetchPatch(cfg.baseUrl, sid())
+      const url = URL.createObjectURL(new Blob([text], { type: "text/x-patch" }))
+      const a = h("a", { href: url, download: "aichat-session.patch" })
+      document.body.append(a)
+      a.click()
+      a.remove()
+      URL.revokeObjectURL(url)
+    } catch (e) {
+      if (e instanceof ApiError && e.code === "empty") histNote = t.noPatch
+      else histError = errText(e)
+    }
+    renderHistory()
+  }
+
+  function renderHistory() {
+    if (!historyOpen) return
+    const keep = historyBody.scrollTop
+    historyBody.replaceChildren()
+    if (histError)
+      historyBody.append(
+        h("div", { class: "aichat-history-error", role: "alert", text: histError }),
+      )
+    if (histNote) historyBody.append(h("div", { class: "aichat-history-note", text: histNote }))
+    if (!hist) {
+      if (!histError)
+        historyBody.append(h("div", { class: "aichat-history-note", text: t.historyLoading }))
+      return
+    }
+    const list = h("ul", { class: "aichat-versions" })
+    for (const v of [...hist.versions].reverse()) {
+      const open = selected === v.n
+      const isHead = v.n === hist.head
+      const row = h(
+        "button",
+        { type: "button", class: "aichat-version-row", "aria-expanded": String(open) },
+        h("span", { class: "aichat-version-title", text: versionTitle(v, t) }),
+        h(
+          "span",
+          { class: "aichat-version-meta" },
+          isHead ? h("span", { class: "aichat-status pending", text: t.currentVersion }) : null,
+          h("span", {
+            text: new Date(v.ts).toLocaleTimeString([], {
+              hour: "2-digit",
+              minute: "2-digit",
+              second: "2-digit",
+            }),
+          }),
+          h("span", { text: formatDelta(v.delta) }),
+        ),
+      )
+      row.addEventListener("click", () => void selectVersion(v.n))
+      const item = h("li", { class: "aichat-version" + (open ? " open" : "") }, row)
+      if (v.request) {
+        item.append(
+          h("div", { class: "aichat-version-request", text: `“${clip(v.request, 120)}”` }),
+        )
+      }
+      if (open) {
+        const box = h("div", { class: "aichat-version-detail" })
+        if (!detail) box.append(h("div", { class: "aichat-history-note", text: t.historyLoading }))
+        else if (detail.identical)
+          box.append(h("div", { class: "aichat-history-note", text: t.identicalHint }))
+        else {
+          box.append(
+            h("div", { class: "aichat-history-note", text: t.historyChanges }),
+            diffView(detail.diff),
+          )
+          const btn = h("button", {
+            type: "button",
+            class: "aichat-btn primary",
+            text: histBusy ? t.restoring : t.restore,
+            disabled: histBusy,
+          })
+          btn.addEventListener("click", () => void restoreVersion(v.n))
+          box.append(h("div", { class: "aichat-proposal-actions" }, btn))
+        }
+        item.append(box)
+      }
+      list.append(item)
+    }
+    historyBody.append(list)
+    historyBody.scrollTop = keep
+  }
+
+  historyBtn.addEventListener("click", openHistory)
+  historyClose.addEventListener("click", closeHistory)
+  patchBtn.addEventListener("click", () => void downloadPatch())
+
   function openReview(p: Proposal) {
     reviewId = p.id
     render()
@@ -662,6 +874,7 @@ function mount(root: HTMLElement, cfg: Config) {
     if (input.value !== conv().draft) input.value = conv().draft
     renderMessages()
     renderReview()
+    historyPanel.hidden = !historyOpen
     renderChips()
     syncHighlights()
   }
@@ -715,6 +928,7 @@ function mount(root: HTMLElement, cfg: Config) {
       for await (const ev of chat({
         baseUrl: cfg.baseUrl,
         slug: s.slug,
+        sid: store.sessionId(),
         messages: conv().messages,
         annotations: conv().annotations,
         proposals: conv().proposals,
@@ -934,6 +1148,9 @@ function mount(root: HTMLElement, cfg: Config) {
     if (e.key === "Escape") {
       if (!review.hidden) {
         closeReview()
+        e.preventDefault()
+      } else if (historyOpen) {
+        closeHistory()
         e.preventDefault()
       } else if (!pop.hidden) {
         closePopover()

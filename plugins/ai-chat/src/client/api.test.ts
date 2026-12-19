@@ -1,6 +1,16 @@
 import { test } from "node:test"
 import assert from "node:assert/strict"
-import { ApiError, apply, chat, readEvents, wireText } from "./api"
+import {
+  ApiError,
+  apply,
+  chat,
+  fetchPatch,
+  getVersion,
+  listVersions,
+  readEvents,
+  restore,
+  wireText,
+} from "./api"
 
 const enc = new TextEncoder()
 const body = (chunks: string[]) =>
@@ -44,6 +54,7 @@ test("chat sends only sent annotations and yields tokens", async () => {
     {
       baseUrl: "/b",
       slug: "s",
+      sid: "session-1",
       messages: [{ id: "m", role: "user", text: "x", ts: 1 }],
       annotations: [ann("a", "m"), ann("b")],
     },
@@ -64,7 +75,10 @@ test("errors carry the server code", async () => {
     })) as unknown as typeof fetch
   await assert.rejects(
     async () => {
-      for await (const _ of chat({ baseUrl: "", slug: "s", messages: [], annotations: [] }, f))
+      for await (const _ of chat(
+        { baseUrl: "", slug: "s", sid: "session-1", messages: [], annotations: [] },
+        f,
+      ))
         void _
     },
     (e: unknown) => e instanceof ApiError && e.code === "no-key",
@@ -105,7 +119,10 @@ test("chat yields proposal and retry events", async () => {
       { status: 200 },
     )) as unknown as typeof fetch
   const got: string[] = []
-  for await (const ev of chat({ baseUrl: "", slug: "s", messages: [], annotations: [] }, f))
+  for await (const ev of chat(
+    { baseUrl: "", slug: "s", sid: "session-1", messages: [], annotations: [] },
+    f,
+  ))
     got.push(ev.type)
   assert.deepEqual(got, ["retry", "proposal", "done"])
 })
@@ -124,5 +141,34 @@ test("apply maps 409 to stale and 404 to gone", async () => {
   await assert.rejects(
     apply("", "s", { id: "p", baseHash: "h" }, mk(404, { error: "unknown proposal" })),
     (e: unknown) => e instanceof ApiError && e.code === "gone",
+  )
+})
+
+test("history calls send the session id and map errors", async () => {
+  const urls: string[] = []
+  const f = (status: number, body: unknown, text?: string) =>
+    (async (url: string, init?: RequestInit) => {
+      urls.push(`${init?.method ?? "GET"} ${url}${init?.body ? " " + init.body : ""}`)
+      return new Response(text ?? JSON.stringify(body), { status })
+    }) as unknown as typeof fetch
+  const list = { path: "a.md", head: 1, versions: [] }
+  assert.deepEqual(await listVersions("/b", "sess-1", "a page", f(200, list)), list)
+  assert.equal(urls[0], "GET /b/__ai/versions?sid=sess-1&slug=a+page")
+  const d = { n: 0, label: "Original", kind: "original", identical: false, diff: "@@" }
+  assert.deepEqual(await getVersion("", "sess-1", "p", 0, f(200, d)), d)
+  assert.equal(urls[1], "GET /__ai/version?sid=sess-1&slug=p&n=0")
+  assert.deepEqual(await restore("", "sess-1", "p", 2, f(200, { version: 3, versions: [] })), {
+    version: 3,
+    versions: [],
+  })
+  assert.equal(urls[2], 'POST /__ai/restore {"sid":"sess-1","slug":"p","n":2}')
+  await assert.rejects(
+    restore("", "sess-1", "p", 2, f(409, { error: "already", code: "current" })),
+    (e: unknown) => e instanceof ApiError && e.code === "current",
+  )
+  assert.equal(await fetchPatch("", "sess-1", f(200, null, "--- a/x\n")), "--- a/x\n")
+  await assert.rejects(
+    fetchPatch("", "sess-1", f(404, { error: "none", code: "empty" })),
+    (e: unknown) => e instanceof ApiError && e.code === "empty",
   )
 })

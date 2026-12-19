@@ -1,6 +1,6 @@
 # Spec: AI Chat assistant for Quartz (`AIChat`)
 
-Status: **M1 (UI shell), M2 (server hook + streaming chat) and M3 (proposals, diffs, apply/reject) implemented in the local Quartz v5 plugin `plugins/ai-chat/`; M4–M5 not started**
+Status: **M1 (UI shell), M2 (server hook + streaming chat), M3 (proposals, diffs, apply/reject) and M4 (versions, history drawer, restore, patch export) implemented in the local Quartz v5 plugin `plugins/ai-chat/`; M5 not started**
 Branch: `v5`
 
 ## 1. Goal
@@ -187,6 +187,16 @@ Notes from M2:
 - The key must be a real API key from the Claude Console; the Claude Code / subscription OAuth token is rejected by the API. Setup is documented in `plugins/ai-chat/README.md`.
 - Not yet: consent banner, `scope: page+linked`.
 
+Notes from M4:
+
+- **Session id.** The browser session (`ChatStore.sessionId()`, kept in `sessionStorage`) owns the history: every chat request and every `/__ai/versions|version|restore|patch` call carries `sid` (`[A-Za-z0-9_-]{8,64}`, validated; `chat` without it → 400). A new tab is a new session with its own history.
+- **Version store** (`server/versions.ts`): per session and file (path relative to the content folder), full content per version, append-only. v0 = the file when the session first used it (first chat, first history view or first apply); `sync` runs whenever the file is read, and a hash that differs from the head becomes an `external` version, so a rollback never discards the author's own edits. Apply → `ai-edit` (label = proposal summary, `request` = the user's message), restore → `restore` (`restoredFrom`). Restoring the current content → 409 `current`.
+- **Persistence.** Mirrored to `.quartz-cache/aichat/<sid>/<encoded path>.json` (already gitignored), reloaded lazily after a server restart; unreadable files are ignored; sessions untouched for 24 h are deleted when the first session loads after start-up.
+- **Deviation from §6.2:** the cap is 200 versions per file and the oldest ones after v0 are _dropped_, not compacted to diffs. Documents are small and this keeps rollback trivial; compaction can follow if it ever matters.
+- **Routes:** `GET /__ai/versions`, `GET /__ai/version`, `POST /__ai/restore` (`{slug, sid, n}`: writes version n atomically as a new version; a pending proposal then fails the hash check and is marked stale), `GET /__ai/patch?sid=` (all files of the session, v0 → head, as one `git apply`-ready diff with `--- a/<path relative to the working directory>`; 404 `empty` when nothing changed; CRLF files work).
+- **UI.** The ⟲ button in the dialog header opens the history drawer: newest first, `v0 (original)`, `v1 – “summary”` + the request, `v4 – external edit`, `v5 – restore of v2`, time, size change, a _current_ marker. Selecting a row shows the diff that restoring it would make and a **Restore** button (none when it is the current version); _Download patch_ saves `aichat-session.patch`. The drawer lists the versions of the open page only (other files of the session are in the patch).
+- Verified in a browser against a fake Anthropic API: apply → history, restore, restore of the restore, server restart with the history intact, patch endpoint. The patch is also checked with a real `git apply --check` in the tests.
+
 Notes from M3:
 
 - **Edit tool.** With a source file the model gets one tool, `propose_edits` (`{summary, edits: [{find, replace} | {insertAfter, text}]}`). The server (`edits.ts`) finds every `find`/`insertAfter` in the **current** file: each must occur exactly once, edits must not overlap, and all-or-nothing applies. CRLF files match LF finds and keep CRLF. Frontmatter changes are flagged (`frontmatter: true` → warning in the card) and must stay valid YAML; removing the block is refused.
@@ -362,17 +372,17 @@ type Version = {
 
 ## 7. API (dev server)
 
-| Route                          | Body → Response                                                                                                                                                        |
-| ------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `GET  /__ai/source?slug=`      | → `{ content, hash, path }`                                                                                                                                            |
-| `POST /__ai/chat`              | `{ slug, messages, annotations?: Annotation[] }` → **SSE**: `token` events (assistant text), final `proposal` event (§5.5) or `error`                                  |
-| `POST /__ai/apply`             | `{ slug, proposalId, baseHash }` → `{ version, versions[] }` / `409`                                                                                                   |
-| `POST /__ai/reject`            | `{ proposalId }` → `{ ok }` (bookkeeping only)                                                                                                                         |
-| `POST /__ai/reset`             | `{ slug }` → `{ discarded: proposalId[] }` – cancels any in-flight LLM call for the slug and drops its `pending` proposals (new conversation). Versions are untouched. |
-| `GET  /__ai/versions?slug=`    | → `Version[]` (metadata; content on demand)                                                                                                                            |
-| `GET  /__ai/versions/:n?slug=` | → full content (for diff-vs-current)                                                                                                                                   |
-| `POST /__ai/restore`           | `{ slug, n }` → new `Version` (`kind: "restore"`)                                                                                                                      |
-| `GET  /__ai/patch?slug=`       | → unified diff v0 → head                                                                                                                                               |
+| Route                              | Body → Response                                                                                                                                                                               |
+| ---------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `GET  /__ai/source?slug=`          | → `{ content, hash, path }`                                                                                                                                                                   |
+| `POST /__ai/chat`                  | `{ slug, messages, annotations?: Annotation[] }` → **SSE**: `token` events (assistant text), final `proposal` event (§5.5) or `error`                                                         |
+| `POST /__ai/apply`                 | `{ slug, proposalId, baseHash }` → `{ version, versions[] }` / `409`                                                                                                                          |
+| `POST /__ai/reject`                | `{ proposalId }` → `{ ok }` (bookkeeping only)                                                                                                                                                |
+| `POST /__ai/reset`                 | `{ slug }` → `{ discarded: proposalId[] }` – cancels any in-flight LLM call for the slug and drops its `pending` proposals (new conversation). Versions are untouched.                        |
+| `GET  /__ai/versions?slug=&sid=`   | → `{path, head, versions: VersionMeta[]}` (metadata only; creates v0 on first use, records external edits)                                                                                    |
+| `GET  /__ai/version?slug=&sid=&n=` | → `{n, label, kind, identical, diff}`; `diff` = what restoring would change in the file as it is now (the route is a query, not `/versions/:n`, because the dev server matches paths exactly) |
+| `POST /__ai/restore`               | `{ slug, n }` → new `Version` (`kind: "restore"`)                                                                                                                                             |
+| `GET  /__ai/patch?slug=`           | → unified diff v0 → head                                                                                                                                                                      |
 
 All routes: same-origin only, reject requests whose `Origin`/`Host` isn't the dev server, JSON size limit, per-session rate limit.
 

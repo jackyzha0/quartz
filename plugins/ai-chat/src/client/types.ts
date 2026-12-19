@@ -51,8 +51,28 @@ export type Conversation = {
   nextN: number
 }
 
+export type VersionKind = "original" | "ai-edit" | "restore" | "external"
+
+/** one entry of a page's version history (the content stays on the server) */
+export type VersionMeta = {
+  n: number
+  hash: string
+  parent: number
+  ts: number
+  label: string
+  kind: VersionKind
+  size: number
+  /** size change in bytes compared with the previous version */
+  delta: number
+  proposalId?: string
+  request?: string
+  restoredFrom?: number
+}
+
 export type ChatState = {
   v: 1
+  /** id of this browser session: it owns the version history on the server */
+  sid?: string
   open: boolean
   conversations: Record<string, Conversation>
 }

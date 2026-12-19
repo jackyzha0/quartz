@@ -5,6 +5,10 @@ export type ProposalStatus = "pending" | "applied" | "rejected" | "stale"
 export type StoredProposal = {
   id: string
   slug: string
+  /** the browser session (owner of the version history) */
+  sid: string
+  /** what the user asked for, shown in the history */
+  request: string
   path: string
   /** hash of the file this proposal was computed from */
   baseHash: string

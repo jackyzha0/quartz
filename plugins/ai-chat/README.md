@@ -85,8 +85,17 @@ Ask for a change ("shorten the intro", or select text and comment on it). The as
 - The expand button (⤢) on a proposal opens it in a full-screen review with the whole diff and the same Apply / Reject buttons. `Esc` or × closes it.
 - Apply writes the markdown file in your content folder; Quartz rebuilds and the page reloads.
 - If the file changed after the proposal was made (for example you edited it in your editor), the proposal is marked **Out of date** and is not applied; use "Regenerate on the latest version".
-- Version history and rollback are not built yet, so use git to undo an applied change.
+- Every applied change is a version. See "History and rollback" below; git remains the long-term safety net.
 - Generated pages (tag, folder pages) can be discussed but not changed.
+
+## History and rollback
+
+The ⟲ button in the dialog header opens the **version history** of the page for this browser session:
+
+- `v0 (original)` is the page as it was when you first used the chat on it. Each applied change is a new version (with what you asked for), and so is each restore. An edit you make yourself in your editor is recorded as an **external edit**, so a rollback never throws your own work away.
+- Select a version to see what restoring it would change, then **Restore this version**. A restore is a new version too (`v5 – restore of v2`), so you can undo it the same way. Nothing is ever deleted from the history, except that only the latest 200 versions of a file are kept.
+- **Download patch** saves everything changed in this session as one unified diff. Apply it from the project root with `git apply aichat-session.patch` (paths are relative to the folder where you run `quartz`).
+- The history is kept per browser tab and stored in `.quartz-cache/aichat/` (gitignored), so it survives restarting the server. It is removed after 24 hours without use. A new tab starts a new history.
 
 ## Privacy
 

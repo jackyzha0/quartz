@@ -1,4 +1,5 @@
 import { locate } from "./anchor"
+import { SID_PATTERN } from "./versions"
 import type { LocatedAnnotation, WireAnnotation, WireMessage } from "./types"
 
 type TextMessage = { role: "user" | "assistant"; content: string }
@@ -80,14 +81,21 @@ const str = (v: unknown, max: number, what: string): string => {
 }
 
 /** Validates the untrusted request body (limits are enforced server-side too, spec §4.6). */
+export function parseSid(v: unknown): string {
+  if (typeof v !== "string" || !SID_PATTERN.test(v)) throw new RequestError("invalid session id")
+  return v
+}
+
 export function parseChatRequest(body: unknown): {
   slug: string
+  sid: string
   messages: WireMessage[]
   annotations: WireAnnotation[]
 } {
   if (!body || typeof body !== "object") throw new RequestError("invalid body")
   const b = body as Record<string, unknown>
   const slug = str(b.slug, 500, "slug")
+  const sid = parseSid(b.sid)
   if (!Array.isArray(b.messages) || b.messages.length === 0) throw new RequestError("no messages")
   if (b.messages.length > MAX_MESSAGES) throw new RequestError("too many messages")
   const messages = b.messages.map((m): WireMessage => {
@@ -122,7 +130,7 @@ export function parseChatRequest(body: unknown): {
       messageId: o.messageId === undefined ? undefined : str(o.messageId, 100, "messageId"),
     }
   })
-  return { slug, messages, annotations }
+  return { slug, sid, messages, annotations }
 }
 
 export function locateAll(source: string, annotations: WireAnnotation[]): LocatedAnnotation[] {

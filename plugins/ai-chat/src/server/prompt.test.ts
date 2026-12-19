@@ -78,7 +78,7 @@ test("long documents are cut to headings and annotated passages", () => {
 })
 
 test("request validation enforces limits", () => {
-  const ok = { slug: "a", messages: [msg("1", "user", "hi")], annotations: [] }
+  const ok = { slug: "a", sid: "session-abc", messages: [msg("1", "user", "hi")], annotations: [] }
   assert.equal(parseChatRequest(ok).slug, "a")
   assert.throws(() => parseChatRequest({ ...ok, messages: [] }), RequestError)
   assert.throws(
@@ -94,6 +94,8 @@ test("request validation enforces limits", () => {
     RequestError,
   )
   assert.throws(() => parseChatRequest(null), RequestError)
+  assert.throws(() => parseChatRequest({ ...ok, sid: undefined }), RequestError)
+  assert.throws(() => parseChatRequest({ ...ok, sid: "../../x" }), RequestError)
 })
 
 test("edit rules are only offered for pages with a source", () => {

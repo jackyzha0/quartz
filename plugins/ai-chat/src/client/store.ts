@@ -80,6 +80,17 @@ export class ChatStore {
     return () => this.listeners.delete(fn)
   }
 
+  /** stable for the life of the tab (sessionStorage), so the server keeps one history per session */
+  sessionId(): string {
+    if (!this.state.sid) {
+      this.state.sid = `${this.genId()}-${this.genId()}`.replace(/[^A-Za-z0-9_-]/g, "")
+      try {
+        this.storage?.setItem(STORAGE_KEY, JSON.stringify(this.state))
+      } catch {}
+    }
+    return this.state.sid
+  }
+
   isOpen(): boolean {
     return this.state.open
   }

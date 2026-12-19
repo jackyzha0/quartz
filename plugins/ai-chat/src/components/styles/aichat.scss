@@ -691,3 +691,114 @@ $semiBoldWeight: 600;
     border-top: 1px solid var(--lightgray);
   }
 }
+
+// ---- history ----
+.aichat-history {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  display: flex;
+  flex-direction: column;
+  background: var(--light);
+
+  &[hidden] {
+    display: none;
+  }
+
+  & .aichat-history-body {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    padding: 0.6rem 0.8rem;
+  }
+
+  & .aichat-history-note {
+    padding: 0.3rem 0;
+    color: var(--darkgray);
+    font-size: 0.82rem;
+  }
+
+  & .aichat-history-error {
+    padding: 0.3rem 0;
+    color: #c92a2a;
+    font-size: 0.82rem;
+  }
+}
+
+.aichat-versions {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+}
+
+.aichat-version {
+  border: 1px solid var(--lightgray);
+  border-radius: 8px;
+  overflow: hidden;
+
+  &.open {
+    border-color: var(--secondary);
+  }
+
+  & .aichat-version-row {
+    display: flex;
+    flex-direction: column;
+    gap: 0.15rem;
+    width: 100%;
+    padding: 0.45rem 0.6rem;
+    border: none;
+    background: transparent;
+    color: var(--darkgray);
+    text-align: left;
+    cursor: pointer;
+
+    &:hover {
+      background: var(--highlight);
+    }
+  }
+
+  & .aichat-version-title {
+    font-weight: $semiBoldWeight;
+    overflow-wrap: anywhere;
+  }
+
+  & .aichat-version-meta {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem;
+    font-size: 0.75rem;
+    color: var(--gray);
+  }
+
+  & .aichat-version-meta .aichat-status {
+    font-size: 0.68rem;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    padding: 0.02rem 0.4rem;
+    border-radius: 999px;
+    border: 1px solid currentColor;
+    color: var(--secondary);
+  }
+
+  & .aichat-version-request {
+    padding: 0 0.6rem 0.4rem;
+    font-size: 0.78rem;
+    color: var(--gray);
+    font-style: italic;
+    overflow-wrap: anywhere;
+  }
+
+  & .aichat-version-detail {
+    padding: 0.2rem 0.6rem 0.6rem;
+    border-top: 1px solid var(--lightgray);
+    font-size: 0.82rem;
+
+    & .aichat-proposal-actions {
+      padding: 0.4rem 0 0;
+    }
+  }
+}

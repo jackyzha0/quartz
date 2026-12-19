@@ -99,3 +99,20 @@ test("unifiedDiff shows hunks, ignores CRLF differences", () => {
   assert.equal(d, "@@ -1,3 +1,3 @@\n a\n-b\n+B\n c")
   assert.equal(unifiedDiff("a\r\nb\r\n", "a\nb\n"), "")
 })
+
+test("a file without a final newline: appending does not mark the old last line as changed", () => {
+  const before = "# Test\n\nImproved paragraph."
+  const after = `${before}\n\n## Lorem ipsum\n\nLorem ipsum dolor.`
+  const d = unifiedDiff(before, after)
+  assert.ok(
+    !d.split("\n").some((l) => l === "-Improved paragraph." || l === "+Improved paragraph."),
+    d,
+  )
+  assert.ok(d.split("\n").includes(" Improved paragraph."), d)
+  assert.ok(d.split("\n").includes("+## Lorem ipsum"), d)
+})
+
+test("only the final newline changed: still shown, not an empty diff", () => {
+  assert.notEqual(unifiedDiff("a\nb", "a\nb\n"), "")
+  assert.equal(unifiedDiff("a\nb\n", "a\nb\n"), "")
+})

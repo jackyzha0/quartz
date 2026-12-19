@@ -1,4 +1,4 @@
-import type { Annotation, ChatMessage, Proposal } from "./types"
+import type { Annotation, ChatMessage, Proposal, VersionMeta } from "./types"
 
 export type ChatEvent =
   | {
@@ -58,6 +58,8 @@ export async function* readEvents(
 export type ChatArgs = {
   baseUrl: string
   slug: string
+  /** browser session id (see ChatStore.sessionId) */
+  sid: string
   messages: ChatMessage[]
   annotations: Annotation[]
   /** the proposals of the conversation: the model is told what became of each */
@@ -84,6 +86,7 @@ export async function* chat(
     headers: { "content-type": "application/json" },
     body: JSON.stringify({
       slug: args.slug,
+      sid: args.sid,
       messages: args.messages.map((m) => ({
         id: m.id,
         role: m.role,
@@ -184,4 +187,85 @@ export async function reject(
   } catch {
     /* ignore */
   }
+}
+
+async function failure(res: Response): Promise<ApiError> {
+  let msg = `The server answered ${res.status}`
+  let code: string | undefined
+  try {
+    const j = (await res.json()) as { error?: string; code?: string }
+    msg = j.error ?? msg
+    code = j.code
+  } catch {
+    /* not JSON */
+  }
+  return new ApiError(msg, code)
+}
+
+const q = (params: Record<string, string | number>) =>
+  new URLSearchParams(Object.entries(params).map(([k, v]) => [k, String(v)])).toString()
+
+export type VersionList = { path: string; head: number; versions: VersionMeta[] }
+
+/** GET /__ai/versions: the page's history in this session (v0 is saved on first use) */
+export async function listVersions(
+  baseUrl: string,
+  sid: string,
+  slug: string,
+  fetchImpl: typeof fetch = fetch,
+): Promise<VersionList> {
+  const res = await fetchImpl(`${baseUrl}/__ai/versions?${q({ sid, slug })}`)
+  if (!res.ok) throw await failure(res)
+  return (await res.json()) as VersionList
+}
+
+export type VersionDetail = {
+  n: number
+  label: string
+  kind: VersionMeta["kind"]
+  /** the version is the file as it is now */
+  identical: boolean
+  /** what restoring this version would change (unified diff, current → version) */
+  diff: string
+}
+
+/** GET /__ai/version */
+export async function getVersion(
+  baseUrl: string,
+  sid: string,
+  slug: string,
+  n: number,
+  fetchImpl: typeof fetch = fetch,
+): Promise<VersionDetail> {
+  const res = await fetchImpl(`${baseUrl}/__ai/version?${q({ sid, slug, n })}`)
+  if (!res.ok) throw await failure(res)
+  return (await res.json()) as VersionDetail
+}
+
+/** POST /__ai/restore: writes version n back as a new version. ApiError code "current" when it already is. */
+export async function restore(
+  baseUrl: string,
+  sid: string,
+  slug: string,
+  n: number,
+  fetchImpl: typeof fetch = fetch,
+): Promise<{ version: number; versions: VersionMeta[] }> {
+  const res = await fetchImpl(`${baseUrl}/__ai/restore`, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ sid, slug, n }),
+  })
+  if (!res.ok) throw await failure(res)
+  return (await res.json()) as { version: number; versions: VersionMeta[] }
+}
+
+/** GET /__ai/patch: all session changes as one unified diff for `git apply`. ApiError code "empty" when there are none. */
+export async function fetchPatch(
+  baseUrl: string,
+  sid: string,
+  fetchImpl: typeof fetch = fetch,
+): Promise<string> {
+  const res = await fetchImpl(`${baseUrl}/__ai/patch?${q({ sid })}`)
+  if (!res.ok) throw await failure(res)
+  return res.text()
 }

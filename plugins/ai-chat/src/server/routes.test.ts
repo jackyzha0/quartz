@@ -4,6 +4,7 @@ import http from "node:http"
 import fs from "node:fs/promises"
 import os from "node:os"
 import path from "node:path"
+import { spawnSync } from "node:child_process"
 import type { AddressInfo } from "node:net"
 import { createRoutes } from "./routes"
 import { parseSse } from "./provider"
@@ -51,7 +52,10 @@ before(async () => {
       ["tags/x", { filePath: "tags/x.md", title: "Tag" }],
     ]),
   }
-  const routes = createRoutes({}, { provider: () => provider })
+  const routes = createRoutes(
+    {},
+    { provider: () => provider, cacheDir: null, repoRoot: path.dirname(dir) },
+  )
   server = http.createServer(async (req, res) => {
     const p = (req.url ?? "").split("?")[0]
     const route = routes.find((r) => r.path === p && r.method === req.method)
@@ -66,10 +70,12 @@ after(async () => {
   await fs.rm(dir, { recursive: true, force: true })
 })
 
+const SID = "test-session-1"
 const same = () => ({ origin: base, "content-type": "application/json" })
 const chatBody = (extra: object = {}) =>
   JSON.stringify({
     slug: "page",
+    sid: SID,
     messages: [{ id: "m1", role: "user", text: "shorten" }],
     annotations: [
       {
@@ -261,14 +267,14 @@ const edit = (find: string, replace: string): ProviderEvent => ({
   name: "propose_edits",
   input: { summary: "Rename", edits: [{ find, replace }] },
 })
-async function propose(events: (round: number) => ProviderEvent[]) {
+async function propose(events: (round: number) => ProviderEvent[], sid = SID) {
   await fs.writeFile(pagePath(), ORIGINAL)
   script.fn = (_req, round) => events(round)
   script.rounds = 0
   const res = await fetch(`${base}/__ai/chat`, {
     method: "POST",
     headers: same(),
-    body: chatBody({ annotations: [] }),
+    body: chatBody({ annotations: [], sid }),
   })
   const ev = await events_(res)
   script.fn = null
@@ -422,4 +428,136 @@ test("parseSse assembles a tool call from partial JSON", async () => {
   assert.deepEqual(got, [
     { type: "tool", id: "tu", name: "propose_edits", input: { summary: "s", edits: [] } },
   ])
+})
+
+// ---- M4: versions --------------------------------------------------------------------------
+
+const get = (route: string, params: Record<string, string>) =>
+  fetch(`${base}/__ai/${route}?${new URLSearchParams(params)}`, { headers: { origin: base } })
+const applyNew = async (sid: string, replace = "2nd line") => {
+  const p = proposalOf(await propose(() => [edit("second line", replace)], sid))
+  const r = await post("apply", { slug: "page", proposalId: p.id, baseHash: p.baseHash })
+  assert.equal(r.status, 200)
+  return p
+}
+
+test("the first chat saves v0, an applied change becomes v1 with its label and request", async () => {
+  const sid = "hist-session-1"
+  await applyNew(sid)
+  const j = (await (await get("versions", { slug: "page", sid })).json()) as any
+  assert.deepEqual(
+    j.versions.map((v: any) => [v.n, v.kind, v.label]),
+    [
+      [0, "original", "Original"],
+      [1, "ai-edit", "Rename"],
+    ],
+  )
+  assert.equal(j.versions[1].request, "shorten")
+  assert.equal(j.head, 1)
+  assert.equal(j.path, "page.md")
+  assert.equal("content" in j.versions[1], false)
+})
+
+test("history is per session", async () => {
+  await applyNew("hist-session-2")
+  const other = (await (
+    await get("versions", { slug: "page", sid: "hist-session-3" })
+  ).json()) as any
+  assert.deepEqual(
+    other.versions.map((v: any) => v.kind),
+    ["original"],
+  )
+})
+
+test("an edit made outside the chat is recorded as an external version", async () => {
+  const sid = "hist-session-4"
+  await applyNew(sid)
+  await fs.writeFile(pagePath(), "# Page\n\nmy own edit\n")
+  const j = (await (await get("versions", { slug: "page", sid })).json()) as any
+  assert.deepEqual(
+    j.versions.map((v: any) => v.kind),
+    ["original", "ai-edit", "external"],
+  )
+})
+
+test("a version shows what restoring it would change", async () => {
+  const sid = "hist-session-5"
+  await applyNew(sid)
+  const v0 = (await (await get("version", { slug: "page", sid, n: "0" })).json()) as any
+  assert.equal(v0.identical, false)
+  assert.match(v0.diff, /-2nd line\n\+second line/)
+  const head = (await (await get("version", { slug: "page", sid, n: "1" })).json()) as any
+  assert.deepEqual([head.identical, head.diff], [true, ""])
+  assert.equal((await get("version", { slug: "page", sid, n: "9" })).status, 404)
+  assert.equal((await get("version", { slug: "page", sid, n: "x" })).status, 400)
+})
+
+test("restore writes an old version as a new version, and can itself be restored", async () => {
+  const sid = "hist-session-6"
+  await applyNew(sid)
+  const r = await post("restore", { slug: "page", sid, n: 0 })
+  const j = (await r.json()) as any
+  assert.equal(r.status, 200)
+  assert.equal(await fs.readFile(pagePath(), "utf8"), ORIGINAL)
+  assert.deepEqual(j.versions.map((v: any) => [v.n, v.kind, v.label]).slice(-1), [
+    [2, "restore", "Restore of v0"],
+  ])
+  const again = await post("restore", { slug: "page", sid, n: 2 })
+  assert.equal(again.status, 409)
+  assert.equal(((await again.json()) as any).code, "current")
+  // roll the rollback back
+  assert.equal((await post("restore", { slug: "page", sid, n: 1 })).status, 200)
+  assert.equal(await fs.readFile(pagePath(), "utf8"), "# Page\n\n2nd line\n")
+  assert.equal((await post("restore", { slug: "page", sid, n: 42 })).status, 404)
+  assert.deepEqual(
+    (await fs.readdir(dir)).filter((f) => f.endsWith(".tmp")),
+    [],
+  )
+})
+
+test("after a restore, an older pending proposal is stale and never applied blindly", async () => {
+  const sid = "hist-session-7"
+  await applyNew(sid)
+  const pending = proposalOf(await propose(() => [edit("second line", "third")], sid))
+  await post("restore", { slug: "page", sid, n: 1 }) // file now differs from the proposal's base
+  const r = await post("apply", {
+    slug: "page",
+    proposalId: pending.id,
+    baseHash: pending.baseHash,
+  })
+  assert.equal(r.status, 409)
+})
+
+test("the session patch applies with git apply", async () => {
+  const sid = "hist-session-8"
+  await applyNew(sid)
+  const r = await get("patch", { sid })
+  assert.equal(r.status, 200)
+  assert.match(r.headers.get("content-disposition") ?? "", /attachment/)
+  const patch = await r.text()
+  const rel = `${path.basename(dir)}/page.md`
+  assert.ok(patch.startsWith(`--- a/${rel}\n+++ b/${rel}\n@@`), patch)
+  assert.match(patch, /-second line\n\+2nd line/)
+  await fs.writeFile(pagePath(), ORIGINAL) // the patch goes from v0 to the head
+  const check = spawnSync("git", ["apply", "--check", "-"], {
+    cwd: path.dirname(dir),
+    input: patch,
+    encoding: "utf8",
+  })
+  if (check.error) return // git is not installed
+  assert.equal(check.status, 0, check.stderr)
+})
+
+test("no changes → no patch; bad session ids and pages are refused", async () => {
+  assert.equal((await get("patch", { sid: "hist-session-none" })).status, 404)
+  assert.equal((await get("patch", { sid: "x" })).status, 400)
+  assert.equal((await get("versions", { slug: "page", sid: "../../etc/passwd" })).status, 400)
+  assert.equal((await get("versions", { slug: "nope", sid: "hist-session-9" })).status, 404)
+  assert.equal((await get("versions", { slug: "tags/x", sid: "hist-session-9" })).status, 404)
+  const noSid = await fetch(`${base}/__ai/chat`, {
+    method: "POST",
+    headers: same(),
+    body: JSON.stringify({ slug: "page", messages: [{ id: "m", role: "user", text: "hi" }] }),
+  })
+  assert.equal(noSid.status, 400)
 })

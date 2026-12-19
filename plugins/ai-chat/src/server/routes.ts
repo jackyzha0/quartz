@@ -2,11 +2,13 @@ import type { IncomingMessage, ServerResponse } from "node:http"
 import { createHash } from "node:crypto"
 import fs from "node:fs/promises"
 import path from "node:path"
+import { createTwoFilesPatch, FILE_HEADERS_ONLY } from "diff"
 import { unifiedDiff } from "./diff"
 import { lookupSetting } from "./dotenv"
 import { applyEdits, parseProposal } from "./edits"
-import { buildPrompt, parseChatRequest, PROPOSE_EDITS_TOOL, RequestError } from "./prompt"
+import { buildPrompt, parseChatRequest, parseSid, PROPOSE_EDITS_TOOL, RequestError } from "./prompt"
 import { ProposalStore } from "./proposals"
+import { VersionStore } from "./versions"
 import { AnthropicProvider, ProviderError } from "./provider"
 import type { Provider, ProviderMessage, RouteCtx, ServerRoute } from "./types"
 
@@ -30,6 +32,10 @@ const MAX_BODY_BYTES = 256 * 1024
 const RATE_LIMIT = { windowMs: 60_000, max: 30 }
 
 type Deps = {
+  /** where version histories are mirrored; `null` keeps them in memory only (default: `.quartz-cache/aichat`) */
+  cacheDir?: string | null
+  /** the git root that patch paths are relative to (default: the working directory) */
+  repoRoot?: string
   /** replaced in tests */
   provider?: () => Provider | null
   env?: NodeJS.ProcessEnv
@@ -134,6 +140,29 @@ export function createRoutes(opts: AIChatServerOptions = {}, deps: Deps = {}): S
     })
 
   const proposals = new ProposalStore()
+  const versions = new VersionStore({
+    dir:
+      deps.cacheDir === undefined
+        ? path.join(process.cwd(), ".quartz-cache", "aichat")
+        : deps.cacheDir,
+    now,
+  })
+  const repoRoot = deps.repoRoot ?? process.cwd()
+
+  /** current content of the page's file, with the history brought up to date (v0, external edits) */
+  const currentFile = async (ctx: RouteCtx, slug: string, sid: string) => {
+    const file = resolveFile(ctx, slug)
+    if (!file) throw new RequestError("unknown page", 404)
+    if (!file.full) throw new RequestError("this page has no markdown source", 404)
+    let content: string
+    try {
+      content = await fs.readFile(file.full, "utf8")
+    } catch {
+      throw new RequestError("page not found", 404)
+    }
+    await versions.sync(sid, file.rel, content)
+    return { file, content }
+  }
   const inflight = new Map<string, Set<AbortController>>()
   const hits = new Map<string, number[]>()
   const limited = (req: IncomingMessage) => {
@@ -212,6 +241,8 @@ export function createRoutes(opts: AIChatServerOptions = {}, deps: Deps = {}): S
           }
 
           const canEdit = !!src.path
+          // the first time a session uses a page, its original is saved as v0
+          if (canEdit) await versions.sync(chat.sid, src.path, src.content)
           const prompt = buildPrompt({
             title: src.title,
             source:
@@ -281,6 +312,12 @@ export function createRoutes(opts: AIChatServerOptions = {}, deps: Deps = {}): S
               if (result.ok && parsed.ok && latest) {
                 const p = proposals.create({
                   slug: chat.slug,
+                  sid: chat.sid,
+                  request:
+                    [...chat.messages]
+                      .reverse()
+                      .find((m) => m.role === "user")
+                      ?.text.slice(0, 300) ?? "",
                   path: latest.path,
                   baseHash: latest.hash,
                   proposedContent: result.content,
@@ -366,6 +403,8 @@ export function createRoutes(opts: AIChatServerOptions = {}, deps: Deps = {}): S
           } catch {
             throw new RequestError("page not found", 404)
           }
+          // records v0, and an edit made outside the chat, before anything is overwritten
+          await versions.sync(p.sid, file.rel, current)
           if (sha256(current) !== p.baseHash) {
             p.status = "stale"
             return json(res, 409, {
@@ -375,7 +414,14 @@ export function createRoutes(opts: AIChatServerOptions = {}, deps: Deps = {}): S
           }
           await writeAtomic(file.full, p.proposedContent)
           p.status = "applied"
-          json(res, 200, { ok: true, hash: sha256(p.proposedContent), path: p.path })
+          const version = await versions.append(p.sid, file.rel, {
+            content: p.proposedContent,
+            label: p.summary,
+            kind: "ai-edit",
+            proposalId: p.id,
+            request: p.request,
+          })
+          json(res, 200, { ok: true, hash: version.hash, path: p.path, version: version.n })
         }),
     },
     {
@@ -389,6 +435,114 @@ export function createRoutes(opts: AIChatServerOptions = {}, deps: Deps = {}): S
           if (!p) throw new RequestError("unknown proposal", 404)
           if (p.status === "pending") p.status = "rejected"
           json(res, 200, { ok: true })
+        }),
+    },
+    {
+      method: "GET",
+      path: "/__ai/versions",
+      handler: (req, res, ctx) =>
+        guard(req, res, async () => {
+          const q = query(req)
+          const sid = parseSid(q.get("sid"))
+          const { file } = await currentFile(ctx, q.get("slug") ?? "", sid)
+          const list = await versions.list(sid, file.rel)
+          json(res, 200, { path: file.rel, head: list[list.length - 1]?.n ?? 0, versions: list })
+        }),
+    },
+    {
+      method: "GET",
+      path: "/__ai/version",
+      handler: (req, res, ctx) =>
+        guard(req, res, async () => {
+          const q = query(req)
+          const sid = parseSid(q.get("sid"))
+          const n = Number(q.get("n"))
+          if (!Number.isInteger(n) || n < 0) throw new RequestError("invalid version number")
+          const { file, content } = await currentFile(ctx, q.get("slug") ?? "", sid)
+          const v = await versions.get(sid, file.rel, n)
+          if (!v) throw new RequestError("unknown version", 404)
+          const identical = v.hash === sha256(content)
+          // what restoring this version would change in the file as it is now
+          json(res, 200, {
+            n: v.n,
+            label: v.label,
+            kind: v.kind,
+            identical,
+            diff: identical ? "" : unifiedDiff(content, v.content),
+          })
+        }),
+    },
+    {
+      method: "POST",
+      path: "/__ai/restore",
+      handler: (req, res, ctx) =>
+        guard(req, res, async () => {
+          const b = (await readBody(req)) as Record<string, unknown>
+          const sid = parseSid(b?.sid)
+          if (typeof b.slug !== "string" || !Number.isInteger(b.n) || (b.n as number) < 0)
+            throw new RequestError("slug and n required")
+          const { file, content } = await currentFile(ctx, b.slug, sid)
+          const v = await versions.get(sid, file.rel, b.n as number)
+          if (!v) throw new RequestError("unknown version", 404)
+          if (v.hash === sha256(content)) {
+            return json(res, 409, {
+              error: "This is already the current version.",
+              code: "current",
+            })
+          }
+          // a restore is a new version, so it can be rolled back as well
+          await writeAtomic(file.full, v.content)
+          const created = await versions.append(sid, file.rel, {
+            content: v.content,
+            label: `Restore of v${v.n}`,
+            kind: "restore",
+            restoredFrom: v.n,
+          })
+          const list = await versions.list(sid, file.rel)
+          json(res, 200, { ok: true, version: created.n, versions: list })
+        }),
+    },
+    {
+      method: "GET",
+      path: "/__ai/patch",
+      handler: (req, res, ctx) =>
+        guard(req, res, async () => {
+          const sid = parseSid(query(req).get("sid"))
+          const root = path.resolve(ctx.argv.directory)
+          let out = ""
+          for (const rel of await versions.files(sid)) {
+            const full = path.resolve(root, rel)
+            if (!full.startsWith(root + path.sep)) continue
+            try {
+              await versions.sync(sid, rel, await fs.readFile(full, "utf8"))
+            } catch {
+              // the file is gone: the patch uses the last known version
+            }
+            const first = await versions.original(sid, rel)
+            const last = await versions.head(sid, rel)
+            if (!first || !last || first.hash === last.hash) continue
+            const git = path.relative(repoRoot, full).split(path.sep).join("/")
+            out += createTwoFilesPatch(
+              `a/${git}`,
+              `b/${git}`,
+              first.content,
+              last.content,
+              "",
+              "",
+              {
+                context: 3,
+                headerOptions: FILE_HEADERS_ONLY,
+              },
+            )
+          }
+          if (!out)
+            return json(res, 404, { error: "No changes in this session yet.", code: "empty" })
+          res.writeHead(200, {
+            "Content-Type": "text/x-patch; charset=utf-8",
+            "Content-Disposition": 'attachment; filename="aichat-session.patch"',
+            "Cache-Control": "no-store",
+          })
+          res.end(out)
         }),
     },
   ]
