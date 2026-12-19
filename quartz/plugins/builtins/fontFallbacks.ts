@@ -1,4 +1,5 @@
-import { createRequire } from "node:module"
+import { CATEGORIES, FontMetricsRow } from "./fontMetrics"
+import { FONT_METRICS } from "./fontMetrics.generated"
 
 /**
  * Metric-adjusted fallback fonts: while a web font loads (`display=swap`), text renders in a
@@ -6,8 +7,9 @@ import { createRequire } from "node:module"
  * (`ascent-override`, …) so it takes the same space, and the swap no longer shifts the layout.
  * Same approach and math as next/font, fontaine and Capsize's `createFontStack`.
  *
- * Metrics come from `@capsizecss/metrics` (Google Fonts and common system fonts); only the files
- * of the configured fonts are loaded. A font without known metrics gets no fallback.
+ * Metrics come from `@capsizecss/metrics` (Google Fonts and common system fonts), reduced to a
+ * generated table (./fontMetrics.generated.ts, `npm run generate-font-metrics`). A font without
+ * known metrics gets no fallback.
  */
 
 export interface FontMetrics {
@@ -17,70 +19,45 @@ export interface FontMetrics {
   descent: number
   lineGap: number
   unitsPerEm: number
+  /** average character width of the latin subset */
   xWidthAvg: number
-  subsets?: Record<string, { xWidthAvg: number }>
 }
 
 export type MetricsLoader = (family: string, variant?: "700") => FontMetrics | undefined
 
 /**
  * Fonts `@capsizecss/metrics` doesn't have. Source Sans Pro (Quartz's default body font) was
- * renamed Source Sans 3, whose metrics differ (ascent 1024/descent 400 vs 984/273); these were
- * measured with `@capsizecss/unpack` from the files Google Fonts serves for "Source Sans Pro"
- * (v2.045, latin subset).
+ * renamed Source Sans 3, whose metrics differ (ascent 1024/descent -400 vs 984/-273). These
+ * were measured with `@capsizecss/unpack` from the files Google Fonts serves for
+ * "Source Sans Pro" (v2.045, latin subset; regular and 700).
  */
-const EXTRA_METRICS: Record<string, { regular: FontMetrics; "700": FontMetrics }> = {
-  "source sans pro": {
-    regular: {
-      familyName: "Source Sans Pro",
-      category: "sans-serif",
-      ascent: 984,
-      descent: -273,
-      lineGap: 0,
-      unitsPerEm: 1000,
-      xWidthAvg: 418,
-    },
-    "700": {
-      familyName: "Source Sans Pro",
-      category: "sans-serif",
-      ascent: 984,
-      descent: -273,
-      lineGap: 0,
-      unitsPerEm: 1000,
-      xWidthAvg: 443,
-    },
-  },
+const EXTRA_METRICS: Record<string, FontMetricsRow> = {
+  "Source Sans Pro": [0, 1000, 984, -273, 0, 418, 443],
 }
 
-/** `@capsizecss/metrics` module name of a family: "IBM Plex Mono" → "iBMPlexMono". */
-export function metricsModuleName(family: string): string | undefined {
-  const compact = family.replace(/\s+/g, "")
-  if (!/^[A-Za-z0-9]+$/.test(compact)) return undefined
-  return compact.charAt(0).toLowerCase() + compact.slice(1)
-}
+let byLowerCaseName: Map<string, [string, FontMetricsRow]> | undefined
 
-const metricsCache = new Map<string, FontMetrics | undefined>()
-
-/** Loads one font's metrics from `@capsizecss/metrics`; undefined when unknown. */
+/** One font's metrics from the generated table; undefined when unknown. */
 export const loadCapsizeMetrics: MetricsLoader = (family, variant) => {
-  const key = `${family.toLowerCase()}/${variant ?? "regular"}`
-  if (metricsCache.has(key)) return metricsCache.get(key)
-  let metrics: FontMetrics | undefined = EXTRA_METRICS[family.toLowerCase()]?.[variant ?? "regular"]
-  const name = metricsModuleName(family)
-  if (!metrics && name) {
-    try {
-      const mod = createRequire(import.meta.url)(
-        `@capsizecss/metrics/${name}${variant ? `/${variant}` : ""}`,
-      )
-      const loaded = (mod?.default ?? mod) as FontMetrics | undefined
-      // module names are lossy (case); only accept the family that was asked for
-      if (loaded && loaded.familyName.toLowerCase() === family.toLowerCase()) metrics = loaded
-    } catch {
-      metrics = undefined
-    }
+  byLowerCaseName ??= new Map(
+    Object.entries({ ...FONT_METRICS, ...EXTRA_METRICS }).map(([name, row]) => [
+      name.toLowerCase(),
+      [name, row],
+    ]),
+  )
+  const entry = byLowerCaseName.get(family.trim().replace(/\s+/g, " ").toLowerCase())
+  if (!entry) return undefined
+  const [familyName, [category, unitsPerEm, ascent, descent, lineGap, xWidthAvg, bold]] = entry
+  if (variant === "700" && bold === undefined) return undefined
+  return {
+    familyName,
+    category: CATEGORIES[category],
+    unitsPerEm,
+    ascent,
+    descent,
+    lineGap,
+    xWidthAvg: variant === "700" ? bold! : xWidthAvg,
   }
-  metricsCache.set(key, metrics)
-  return metrics
 }
 
 interface LocalFallback {
@@ -141,15 +118,13 @@ function localFallbackFor(category: string | undefined): LocalFallback {
   return SANS
 }
 
-const xWidthAvg = (m: FontMetrics) => m.subsets?.latin?.xWidthAvg ?? m.xWidthAvg
-
 /** Capsize's 4-decimal percentage. */
 const percent = (value: number) => `${parseFloat((value * 100).toFixed(4))}%`
 
 /** The overrides that make `fallback` occupy the space of `font` (Capsize's createFontStack). */
 export function overrideValues(font: FontMetrics, fallback: FontMetrics) {
-  const fontRatio = xWidthAvg(font) / font.unitsPerEm
-  const fallbackRatio = xWidthAvg(fallback) / fallback.unitsPerEm
+  const fontRatio = font.xWidthAvg / font.unitsPerEm
+  const fallbackRatio = fallback.xWidthAvg / fallback.unitsPerEm
   const sizeAdjust = fontRatio && fallbackRatio ? fontRatio / fallbackRatio : 1
   const em = font.unitsPerEm * sizeAdjust
   return {

@@ -19,6 +19,7 @@
     "test": "tsx --test",
     "profile": "0x -D prof ./quartz/bootstrap-cli.mjs build --concurrency=1",
     "install-plugins": "npx tsx ./quartz/plugins/loader/install-plugins.ts",
+    "generate-font-metrics": "npx tsx ./quartz/plugins/builtins/generate-font-metrics.ts",
     "prebuild": "npm run install-plugins",
     "changeset": "changeset",
     "version-packages": "changeset version && npm install --package-lock-only --ignore-scripts --no-audit --no-fund"
@@ -39,7 +40,6 @@
     "quartz": "./quartz/bootstrap-cli.mjs"
   },
   "dependencies": {
-    "@capsizecss/metrics": "^4.5.0",
     "@clack/prompts": "^1.8.0",
     "@floating-ui/dom": "^1.7.4",
     "@myriaddreamin/rehype-typst": "^0.7.0",
@@ -124,6 +124,7 @@
     "yargs": "^18.2.1"
   },
   "devDependencies": {
+    "@capsizecss/metrics": "4.5.0",
     "@changesets/cli": "^3.1.0",
     "@quartz-community/types": "^1.8.0",
     "@quartz-community/utils": "^1.3.6",
