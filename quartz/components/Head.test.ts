@@ -97,4 +97,26 @@ describe("Head", () => {
     assert.strictEqual(meta(head({ slug: "my-tags/x" }), "og:type"), "article")
     assert.strictEqual(meta(head({ slug: "a", relativePath: undefined }), "og:type"), "website")
   })
+
+  test("a page without a description gets no description tags (no placeholder)", () => {
+    const name = (html: string, n: string) =>
+      new RegExp(`<meta name="${n}" content="([^"]*)"`).exec(html)?.[1]
+    for (const fileData of [{ slug: "a" }, { slug: "a", description: "  " }]) {
+      const html = head(fileData)
+      assert.strictEqual(name(html, "description"), undefined)
+      assert.strictEqual(name(html, "twitter:description"), undefined)
+      assert.strictEqual(meta(html, "og:description"), undefined)
+      assert.strictEqual(meta(html, "og:image:alt"), "T")
+      assert.ok(!html.includes("No description provided"))
+    }
+    const html = head({ slug: "a", description: "Generated &amp; trimmed " })
+    assert.strictEqual(name(html, "description"), "Generated &amp; trimmed")
+    assert.strictEqual(meta(html, "og:description"), "Generated &amp; trimmed")
+    const own = head({
+      slug: "a",
+      frontmatter: { title: "T", description: "Own" },
+      description: "x",
+    })
+    assert.strictEqual(name(own, "description"), "Own")
+  })
 })
