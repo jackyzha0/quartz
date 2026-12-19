@@ -1,21 +1,59 @@
 import test, { describe } from "node:test"
 import assert from "node:assert"
+import fs from "node:fs"
+import { createRequire } from "node:module"
 import type { BuildCtx } from "../../util/ctx"
 import {
   fallbackFontFor,
   fallbackFonts,
   loadCapsizeMetrics,
-  metricsModuleName,
   overrideValues,
   withFallback,
 } from "./fontFallbacks"
 import { Fonts, resolveFonts, resolveFontSpecs, withFallbackFonts } from "./fonts"
+import { GENERATED_FILE, renderFontMetrics } from "./generate-font-metrics"
 
 describe("metric-adjusted fallback fonts", () => {
-  test("module names follow @capsizecss/metrics", () => {
-    assert.strictEqual(metricsModuleName("Schibsted Grotesk"), "schibstedGrotesk")
-    assert.strictEqual(metricsModuleName("IBM Plex Mono"), "iBMPlexMono")
-    assert.strictEqual(metricsModuleName("../../etc"), undefined)
+  test("the committed metrics table is what the generator produces (npm run generate-font-metrics)", async () => {
+    assert.strictEqual(fs.readFileSync(GENERATED_FILE, "utf8"), await renderFontMetrics())
+  })
+
+  test("the table matches @capsizecss/metrics", () => {
+    const require = createRequire(import.meta.url)
+    for (const [module, family] of [
+      ["schibstedGrotesk", "Schibsted Grotesk"],
+      ["iBMPlexMono", "IBM Plex Mono"],
+      ["arial", "Arial"],
+      ["timesNewRoman", "Times New Roman"],
+      ["courierNew", "Courier New"],
+      ["lora", "Lora"],
+      ["notoSansJP", "Noto Sans JP"],
+    ]) {
+      for (const variant of [undefined, "700"] as const) {
+        const expected = require(`@capsizecss/metrics/${module}${variant ? `/${variant}` : ""}`)
+        const actual = loadCapsizeMetrics(family, variant)!
+        assert.strictEqual(actual.familyName, expected.familyName)
+        assert.strictEqual(actual.category, expected.category)
+        for (const key of ["unitsPerEm", "ascent", "descent", "lineGap"] as const)
+          assert.strictEqual(
+            actual[key],
+            (variant ? require(`@capsizecss/metrics/${module}`) : expected)[key],
+            `${family} ${key}`,
+          )
+        assert.strictEqual(
+          actual.xWidthAvg,
+          expected.subsets.latin.xWidthAvg,
+          `${family} ${variant}`,
+        )
+      }
+    }
+  })
+
+  test("lookup ignores case and extra spaces; unknown names are undefined", () => {
+    assert.strictEqual(loadCapsizeMetrics("  ibm   plex MONO")?.familyName, "IBM Plex Mono")
+    assert.strictEqual(loadCapsizeMetrics("../../etc/passwd"), undefined)
+    assert.strictEqual(loadCapsizeMetrics("constructor"), undefined)
+    assert.strictEqual(loadCapsizeMetrics("ABeeZee", "700"), undefined)
   })
 
   test("Schibsted Grotesk over Arial matches Capsize's createFontStack", () => {
