@@ -17,10 +17,14 @@ export default (() => {
     const titleSuffix = cfg.pageTitleSuffix ?? ""
     const title =
       (fileData.frontmatter?.title ?? i18n(cfg.locale).propertyDefaults.title) + titleSuffix
+    // A page without a description (pages generated from a .base or .canvas file, tag pages
+    // without a note) gets no description tags: search engines then write a snippet from the
+    // page, where a placeholder ("No description provided") was shown in results and previews.
+    const generated = fileData.description?.trim()
     const description =
       fileData.frontmatter?.socialDescription ??
       fileData.frontmatter?.description ??
-      unescapeHTML(fileData.description?.trim() ?? i18n(cfg.locale).propertyDefaults.description)
+      (generated ? unescapeHTML(generated) : undefined)
 
     const { css, js, additionalHead } = externalResources
 
@@ -97,9 +101,9 @@ export default (() => {
         {modified && <meta property="article:modified_time" content={modified} />}
         <meta name="twitter:card" content="summary_large_image" />
         <meta name="twitter:title" content={title} />
-        <meta name="twitter:description" content={description} />
-        <meta property="og:description" content={description} />
-        <meta property="og:image:alt" content={description} />
+        {description && <meta name="twitter:description" content={description} />}
+        {description && <meta property="og:description" content={description} />}
+        <meta property="og:image:alt" content={description || title} />
 
         {!usesCustomOgImage && (
           <>
@@ -123,7 +127,7 @@ export default (() => {
         )}
 
         <link rel="icon" href={iconPath} />
-        <meta name="description" content={description} />
+        {description && <meta name="description" content={description} />}
         <meta name="generator" content="Quartz" />
 
         {css.map((resource) => CSSResourceToStyleElement(resource, true))}
