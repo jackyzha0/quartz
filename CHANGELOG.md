@@ -1,5 +1,38 @@
 # @jackyzha0/quartz
 
+## 5.6.0
+
+### Minor Changes
+
+- b2e01be: The layout report (`quartz build --verbose`) knows which slots each page frame renders, also a plugin's (`PageFrame.slots`): for each page type it lists the slots its frame doesn't render and the components placed there, which those pages don't show (e.g. canvas pages show only the left sidebar). A plugin frame that doesn't declare its slots is reported as such, instead of as rendering every slot.
+- bf5226f: Components can serve their icons from one shared, cached file instead of inlining them in every page: a component declares the drawings in `Component.icons` and marks each `<svg>` with `data-icon`. With Darkmode, Reader Mode and Graph doing so, a note page is about 22% smaller gzipped.
+- aee9b50: Offline builds (`--offline`) work without a network: Google Fonts are self-hosted, and stylesheets and scripts pages load from a CDN (KaTeX's styles and fonts, the graph's d3 and pixi.js, …), also those scripts insert at runtime, are bundled into `static/offline/`. Offline builds have no analytics, and set `window.quartzOffline` for plugins.
+- 6f79b1a: `npx quartz build --offline` builds a site that works opened straight from disk (`file://`), without a server: links point to the pages' `.html` files, scripts load as classic scripts, the search index loads with a `<script>`, and SPA navigation, popovers and prefetching are off.
+- 94b62b1: Code is highlighted the way Obsidian highlights it: syntax highlighting 2.0 uses [Opal](https://github.com/quartz-community/opal) by default, with Obsidian's tokens and code colours, so an Obsidian theme colours code as it does in Obsidian, and highlighting is several times faster. Titles, line numbers and highlighted lines and words work as before. The default configuration and the templates set `engine: opal`; to keep Shiki and its themes, set `engine: shiki` in the plugin's options (with `theme` and `keepBackground` as before).
+
+  Also updates Obsidian Flavored Markdown, built with remark-obsidian 2.3.0 and rehype-obsidian 1.6.2.
+
+- 5baf896: Larger sites build much faster: the HTML pages (and the bodies of virtual pages such as bases and canvases) are rendered in worker threads, the same threads that parsed the content. Each thread gets the parsed site in shared memory and decodes a page only when it needs it. On a 1,220-page test site, rendering took 14.6 s instead of 23.6 s, and parsing gets faster too (smaller batches, and Node's compile cache now kept in `quartz/.quartz-cache/`, where it survives between builds). Sites under about 300 pages, and builds with `--concurrency 1`, render in the main thread as before.
+- accf394: A `popover` event fires on `document` when a popover preview is added to the page, with the preview in `detail.element`, so plugins can set up their scripts inside previews. The capability check knows that it, `prenav` and `window.quartzPrefetch` only exist with popovers, SPA navigation and prefetching on, and not in an offline build.
+
+### Patch Changes
+
+- c6a2651: Analytics: Matomo no longer counts the first page twice, and Tinylytics uses its current script, which counts navigations itself, instead of the legacy embed plus Quartz's own navigation handler.
+- 304d5e1: At exactly 1200px wide, the page no longer mixes the tablet and desktop layouts (the tablet grid with the right sidebar as a desktop column), and at exactly 800px only the mobile layout applies (#2766). The layout queries shared their boundary widths: now mobile is up to 800px, tablet from 801px up to 1200px, and desktop from 1201px.
+- 1f61c91: Builds are a little faster: Quartz keeps the compiled code of the build, its plugins and its worker threads in Node's compile cache, so later builds don't compile them again. Set `NODE_DISABLE_COMPILE_CACHE=1` to turn it off, or `NODE_COMPILE_CACHE` to choose where it is kept.
+- 9c032d5: Folder and tag pages show the table of contents of their index note (`folder/index.md`): the default layout now leaves out only graph and backlinks on these pages instead of clearing the right sidebar. Existing sites get it by replacing `positions: { right: [] }` under `layout.byPageType.folder` (and `tag`) with `graph` and `backlinks` in that page type's `exclude` list.
+- e7ce790: Syntax highlighting runs at order 60 in the default configuration and the templates (was 20), after Obsidian Flavored Markdown, Bases and the table of contents, so they no longer process every highlighted token: a code-heavy site builds with about 12% less CPU. Sites that keep `order: 20` build as before.
+- 00f0bd0: Faster rebuilds in watch mode: a tag or folder page's body is only rendered for a transclusion when one reads it, instead of every virtual page's body on every rebuild (a 1,000-note site: about 2.3 → 1.8 s per edit).
+- 1d7e5fa: Popovers nest again, as in Obsidian Publish: hovering an internal link inside a preview opens that page's preview, and the preview it is in stays open while the pointer is in either. Moving back into the parent closes the nested one; leaving all of them closes them all. Nested previews fire the `popover` event too.
+- 2905f48: `quartz build --concurrency` now shares the files out over all its threads. Files went to workers in fixed batches of 128, so on a site with fewer files than that one worker parsed everything while the others only started up, and a higher `--concurrency` made the build slower. Quartz also no longer starts more threads than there are CPU cores or files.
+- edecfb5: Builds start their worker threads earlier: the CLI starts them while the main thread is still loading the configuration and plugins, instead of after. Each worker needs about 0.6 s to load them, so builds that use worker threads finish 0.3–0.6 s sooner (the docs: 4.2 s → 3.9 s).
+- ac931c1: Rendering in worker threads uses less memory: without `--concurrency`, Quartz starts at most 8 threads (a 3,000-page site peaked at 4.8 GB instead of 6.3 GB on 16 cores, in the same time), and a thread drops a page's content once the page is written.
+- b7d5e0e: Smaller sites now parse in worker threads too: without `--concurrency`, Quartz starts one thread per 10 files, up to 8, and parses sites with fewer than 25 files in the main thread. It used one thread per 128 files, up to 4, so a site with fewer than 192 files parsed on one thread. The 122-page docs now build in 5.2 s instead of 6.9 s.
+- 6c26b3e: SPA navigation no longer removes elements that a browser extension or another script added to the page's `<head>`: only the head elements Quartz rendered are replaced (#2770).
+- e95bdef: Builds of the same content give the same pages again: the content folder's files were read in a different order on each build (globby reads folders concurrently), so backlinks came out in a different order, and a base view with a `limit` and no sort could list different notes, which also changed whose backlinks showed the base. Quartz now sorts the files it finds.
+- 5f9b0ea: Social images are made faster: Quartz sizes Node's thread pool, which runs sharp's image work, to the number of CPU cores (at least 4, libuv's default) instead of 4. Set `UV_THREADPOOL_SIZE` yourself to choose another size.
+- e7db94d: Sites with many bases or canvases build faster: when the bodies of pages that stand for files are rendered in worker threads, the workers also serialize them to HTML, which the main thread used to do before running the transformers' `virtualPageHtmlPlugins` (1 s of 2.5 s on a 1,220-page test site with 20 large bases).
+
 ## 5.5.0
 
 ### Minor Changes
