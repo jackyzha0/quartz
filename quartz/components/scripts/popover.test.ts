@@ -1,6 +1,6 @@
 import test, { describe } from "node:test"
 import assert from "node:assert"
-import { popoverPlacement, scrollTopFor } from "./popover-layout"
+import { popoverChain, popoverPlacement, scrollTopFor } from "./popover-layout"
 
 type ScrollArg = { top: number; behavior?: ScrollBehavior }
 // a heading `offsetTop` px from the top of the popover's content (not scrolled)
@@ -248,5 +248,39 @@ describe("popover layout", () => {
     // already scrolled: the same target
     const scrolled = { scrollTop: 3000, ...box(200) }
     assert.strictEqual(scrollTopFor(scrolled, box(200 + 100 + 5944 - 3000)), 100 + 5944 - 12)
+  })
+})
+
+describe("popoverChain", () => {
+  const popovers = (parents: Record<string, string | undefined>) => {
+    const byId = new Map(
+      Object.entries(parents).map(([id, parent]) => [
+        id,
+        { id, dataset: parent ? { parentPopover: parent } : {} },
+      ]),
+    )
+    return (id: string) => byId.get(id) ?? null
+  }
+  const ids = (chain: { id: string }[]) => chain.map((p) => p.id)
+
+  test("a preview opened from the page is alone", () => {
+    const byId = popovers({ a: undefined })
+    assert.deepStrictEqual(ids(popoverChain(byId("a"), byId)), ["a"])
+  })
+
+  test("a nested preview keeps the previews it was opened from", () => {
+    const byId = popovers({ a: undefined, b: "a", c: "b" })
+    assert.deepStrictEqual(ids(popoverChain(byId("c"), byId)), ["c", "b", "a"])
+  })
+
+  test("a loop stops at the first repeat", () => {
+    const byId = popovers({ a: "b", b: "a" })
+    assert.deepStrictEqual(ids(popoverChain(byId("a"), byId)), ["a", "b"])
+  })
+
+  test("a parent that is gone ends the chain; null is empty", () => {
+    const byId = popovers({ b: "gone" })
+    assert.deepStrictEqual(ids(popoverChain(byId("b"), byId)), ["b"])
+    assert.deepStrictEqual(popoverChain(null, byId), [])
   })
 })
