@@ -252,11 +252,45 @@ document.addEventListener("nav", setupMyComponent)
 document.addEventListener("render", setupMyComponent)
 ```
 
-The `"popover"` event fires when a [[popover previews|popover preview]] is added to the page, with the preview in `detail.element`. Use it to set up scripts inside previews.
+The `"popover"` event (Quartz 5.6+) fires when a [[popover previews|popover preview]] of another page is added, with the preview (the `.popover` element, a child of `<body>`) in `detail.element`. A preview holds a copy of the other page's content, so anything your script sets up on a page (a diagram, a map, a copy button) needs setting up there too. Set up only what is inside the preview:
+
+```ts
+function setupMyComponent(root: Document | Element = document) {
+  for (const el of root.querySelectorAll(".my-interactive")) {
+    // …
+  }
+}
+
+document.addEventListener("nav", () => setupMyComponent())
+document.addEventListener("popover", (e) => setupMyComponent(e.detail.element))
+```
+
+- It fires once per preview, after its content is in place and before it is shown. A preview stays in the page across SPA navigations and is shown again without another event, and a `nav` handler that searches `document` also finds the elements in previews still on the page: make setup skip what is already set up (see below).
+- Previews nest: a link inside a preview opens a preview of its own, which fires its own event.
+- Ids inside a preview are prefixed with `popover-internal-` (references to them, such as `aria-controls`, are not).
+- It doesn't fire with `enablePopovers: false` or in an [[cli/build#Offline sites|offline build]], or before Quartz 5.6. Declare it as an optional event in your plugin's [[plugin capabilities|capabilities]] (`"optional": { "events": [{ "name": "popover", "reason": "…" }] }`).
+- The type of `detail` comes from `@quartz-community/types` 1.8+ (`globals.d.ts`).
 
 It is best practice to track any event handlers via `window.addCleanup` to prevent memory leaks during SPA navigation.
 
-Quartz itself never dispatches `"render"`; plugins that change the page do (e.g. encrypted pages after decryption). Since other components re-run their setup on it, make your `render` handler safe to run more than once.
+Quartz itself never dispatches `"render"`; plugins that change the page do (e.g. encrypted pages after decryption). Since other components re-run their setup on it, make your `render` handler safe to run more than once. `addEventListener` ignores a function that is already listening, as `handleClick` above, but a new arrow function or closure per run is added again, so one click runs it twice. When a handler needs a closure, skip the elements you already set up:
+
+```ts
+const ready = new WeakSet<Element>()
+
+function setupMyComponent(root: Document | Element = document) {
+  for (const el of root.querySelectorAll(".my-interactive")) {
+    if (ready.has(el)) continue
+    ready.add(el)
+    const onClick = () => toggle(el)
+    el.addEventListener("click", onClick)
+    window.addCleanup(() => {
+      el.removeEventListener("click", onClick)
+      ready.delete(el)
+    })
+  }
+}
+```
 
 #### Links your script adds
 
