@@ -1,11 +1,11 @@
 import type { AIChatStrings } from "../../i18n"
 import { ChatStore, isPending } from "../../client/store"
 import { findQuote, makeQuote } from "../../client/quote"
-import { streamMockAnswer } from "../../client/mock"
+import { chat, reset } from "../../client/api"
 import { MAX_COMMENT_CHARS } from "../../client/types"
 import type { Annotation, AnnotationInput } from "../../client/types"
 
-type Config = { slug: string; title: string; strings: AIChatStrings }
+type Config = { slug: string; title: string; baseUrl: string; strings: AIChatStrings }
 
 const CONTENT_SELECTOR = ".center > article"
 const HL_DRAFT = "aichat-annotation"
@@ -457,6 +457,7 @@ function mount(root: HTMLElement, cfg: Config) {
       streaming = null
       s.abort.abort()
     }
+    void reset(cfg.baseUrl, slug)
     confirming = false
     store.newConversation(slug) // clears messages, annotations, draft of this page only
     input.value = ""
@@ -475,7 +476,7 @@ function mount(root: HTMLElement, cfg: Config) {
     }
   }
 
-  // ---- sending (mock backend in M1) ----
+  // ---- sending ----
   async function send() {
     if (streaming) return
     const sent = store.sendUser(slug, input.value)
@@ -485,17 +486,21 @@ function mount(root: HTMLElement, cfg: Config) {
     streaming = s
     render()
     try {
-      for await (const token of streamMockAnswer(
-        { title: cfg.title, text: sent.message.text, annotations: sent.annotations },
-        s.abort.signal,
-      )) {
-        s.text += token
+      for await (const ev of chat({
+        baseUrl: cfg.baseUrl,
+        slug: s.slug,
+        messages: conv().messages,
+        annotations: conv().annotations,
+        signal: s.abort.signal,
+      })) {
+        if (ev.type !== "token") continue
+        s.text += ev.text
         activeStreamUpdate?.()
       }
       store.addAssistant(s.slug, s.text)
     } catch (e) {
       if (!(e instanceof DOMException && e.name === "AbortError"))
-        store.addAssistant(s.slug, String(e))
+        store.addAssistant(s.slug, e instanceof Error ? e.message : String(e))
     } finally {
       if (streaming === s) streaming = null
       activeRender?.()

@@ -58,13 +58,20 @@
   "quartz": {
     "name": "ai-chat",
     "displayName": "AI Chat",
-    "category": "component",
+    "category": [
+      "component",
+      "emitter"
+    ],
     "version": "0.1.0",
     "quartzVersion": ">=5.0.0",
     "dependencies": [],
     "defaultOrder": 50,
     "defaultEnabled": false,
-    "defaultOptions": {},
+    "defaultOptions": {
+      "model": "claude-sonnet-5-5",
+      "apiKeyEnv": "ANTHROPIC_API_KEY",
+      "maxContextTokens": 60000
+    },
     "components": {
       "AIChat": {
         "displayName": "AI Chat",

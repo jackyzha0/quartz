@@ -1,3 +1,4 @@
+import type { IncomingMessage, ServerResponse } from "node:http"
 import { PluggableList } from "unified"
 import { StaticResources } from "../util/resources"
 import { ProcessedContent, QuartzPluginData } from "./vfile"
@@ -118,6 +119,16 @@ export type ChangeEvent = {
 export type QuartzEmitterPlugin<Options extends OptionType = undefined> = (
   opts?: Options,
 ) => QuartzEmitterPluginInstance
+/**
+ * A route a plugin adds to the dev server (`quartz build --serve`). The path is relative to the
+ * site's base directory and must start with `/__`, so it can't shadow a page.
+ */
+export type ServerRoute = {
+  method: "GET" | "POST"
+  path: `/__${string}`
+  handler: (req: IncomingMessage, res: ServerResponse, ctx: BuildCtx) => Promise<void>
+}
+
 export type QuartzEmitterPluginInstance = PluginHooks & {
   name: string
   emit: (
@@ -137,6 +148,11 @@ export type QuartzEmitterPluginInstance = PluginHooks & {
    * for components that are actually used.
    */
   getQuartzComponents?: (ctx: BuildCtx) => QuartzComponent[]
+  /**
+   * Dev server only (`--serve`): HTTP routes this plugin handles before the static files are
+   * served. Never called for a production build.
+   */
+  serverRoutes?: (ctx: BuildCtx) => ServerRoute[]
   externalResources?: ExternalResourcesFn
 }
 

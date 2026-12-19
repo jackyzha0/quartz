@@ -4,29 +4,32 @@ import type {
   QuartzComponentProps,
 } from "@quartz-community/types"
 import { i18n } from "../i18n"
+import { hasApiKey } from "../server/dotenv"
 // @ts-expect-error - inline script import handled by the Quartz bundler
 import aiChatScript from "./scripts/aichat.inline.ts"
 import styles from "./styles/aichat.scss"
 
 export interface AIChatOptions {
-  /** reserved for the backend milestones (provider, model, …) */
-  mock?: boolean
+  /** name of the variable that holds the API key (shared with the server half) */
+  apiKeyEnv?: string
 }
 
 /**
  * Floating AI assistant (balloon bottom-right + chat dialog).
  * Author mode only: renders nothing unless Quartz runs with `--serve`.
  */
-export default ((_opts?: AIChatOptions) => {
+export default ((opts?: AIChatOptions) => {
   const AIChat: QuartzComponent = ({ ctx, cfg, fileData, displayClass }: QuartzComponentProps) => {
-    const argv = (ctx as { argv?: { serve?: boolean } } | undefined)?.argv
+    const argv = (ctx as { argv?: { serve?: boolean; baseDir?: string } } | undefined)?.argv
     if (!argv?.serve) return null
+    if (!hasApiKey(opts?.apiKeyEnv)) return null // no API key: the plugin is not wired
 
     const t = i18n(String(cfg.locale ?? "en-US")).components.aiChat
     const frontmatter = fileData.frontmatter as { title?: string } | undefined
     const config = {
       slug: fileData.slug,
       title: frontmatter?.title ?? fileData.slug,
+      baseUrl: argv.baseDir ?? "",
       strings: t,
     }
 

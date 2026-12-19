@@ -1,6 +1,6 @@
 # Spec: AI Chat assistant for Quartz (`AIChat`)
 
-Status: **M1 (UI shell with mock backend) implemented as a local Quartz v5 plugin in `plugins/ai-chat/`; M2–M5 not started**
+Status: **M1 (UI shell) and M2 (server hook + read-only streaming chat) implemented in the local Quartz v5 plugin `plugins/ai-chat/`; M3–M5 not started**
 Branch: `v5`
 
 ## 1. Goal
@@ -150,13 +150,13 @@ Browser                                   Quartz dev process (Node)
 
 Everything lives in **`plugins/ai-chat/`**, a self-contained package built with tsup (layout and build identical to the official `reader-mode` plugin / plugin template). It is registered with `npx quartz plugin add ./plugins/ai-chat` and enabled in `quartz.config.yaml`.
 
-| Part            | Path (inside `plugins/ai-chat/`)                                                               | Role                                                                                                                                                  | Status |
-| --------------- | ---------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- | ------ |
-| UI component    | `src/components/AIChat.tsx`, `scripts/aichat.inline.ts`, `styles/aichat.scss`                  | Balloon, dialog, annotations UI, later diff view and history. Declared in `package.json` → `quartz.components.AIChat` (`defaultPosition: afterBody`). | **M1** |
-| Client logic    | `src/client/` (`types.ts`, `quote.ts`, `store.ts`, `mock.ts`; later `session`, API client)     | DOM-free, unit-tested logic: quote selectors, per-page conversation store (sessionStorage), mock backend.                                             | **M1** |
-| i18n            | `src/i18n/` (`locales/en-US.ts`)                                                               | Strings, passed to the client as JSON in a `data-aichat` attribute.                                                                                   | **M1** |
-| Emitter (later) | `src/emitter.ts`                                                                               | Same plugin gains the `emitter` category: build-time glue and server-route registration (§5.3). Does **not** emit raw markdown.                       | M2     |
-| Server (later)  | `src/server/` (`index.ts`, `provider.ts`, `versions.ts`, `edits.ts`, `anchor.ts`, `prompt.ts`) | Dev-server routes, LLM call, edit application, version store.                                                                                         | M2–M4  |
+| Part           | Path (inside `plugins/ai-chat/`)                                                               | Role                                                                                                                                                     | Status |
+| -------------- | ---------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- | ------ |
+| UI component   | `src/components/AIChat.tsx`, `scripts/aichat.inline.ts`, `styles/aichat.scss`                  | Balloon, dialog, annotations UI, later diff view and history. Declared in `package.json` → `quartz.components.AIChat` (`defaultPosition: afterBody`).    | **M1** |
+| Client logic   | `src/client/` (`types.ts`, `quote.ts`, `store.ts`, `mock.ts`; later `session`, API client)     | DOM-free, unit-tested logic: quote selectors, per-page conversation store (sessionStorage), mock backend.                                                | **M1** |
+| i18n           | `src/i18n/` (`locales/en-US.ts`)                                                               | Strings, passed to the client as JSON in a `data-aichat` attribute.                                                                                      | **M1** |
+| Emitter        | `src/emitter.ts`                                                                               | Same plugin has the `emitter` category (`category: [component, emitter]`, exported as `emitter`): registers the `/__ai/*` routes (§5.3). Emits no files. | **M2** |
+| Server (later) | `src/server/` (`index.ts`, `provider.ts`, `versions.ts`, `edits.ts`, `anchor.ts`, `prompt.ts`) | Dev-server routes, LLM call, edit application, version store.                                                                                            | M2–M4  |
 
 Configuration (`quartz.config.yaml`):
 
@@ -175,6 +175,17 @@ plugins:
       position: afterBody
       priority: 90
 ```
+
+Notes from M2:
+
+- Core hook (§5.3) is in: `ServerRoute` + `serverRoutes` in `quartz/plugins/types.ts`, collected in `quartz/build.ts` (returned on the cleanup function together with `ctx`), consulted in `quartz/cli/handlers.js` for `/__*` paths before `serve-handler`. A route waits for a running rebuild but does not hold the build lock while streaming.
+- Implemented routes: `GET /__ai/status`, `GET /__ai/source`, `POST /__ai/chat` (SSE: `located`, `token`, `done`, `error`), `POST /__ai/reset` (aborts the page's in-flight answer; there are no proposals to drop yet). Slug → file goes through `ctx.contentIndex` (never a client path); generated pages are chat-only. Same-origin check, 256 KB body limit, 30 requests/min per address, annotation limits validated server-side.
+- The Anthropic adapter is a plain `fetch` + SSE parser (no SDK dependency). It is covered by a parser test and a fake provider; **it has not been run against the real API** (no key in the dev environment).
+- The browser calls the real endpoints; `src/client/mock.ts` is no longer used by the UI.
+- Server options (`model`, `apiKeyEnv`, `maxContextTokens`, `maxTokens`) are read from the plugin entry's `options` in `quartz.config.yaml`.
+- **No API key → the plugin is not wired (decided, replaces the earlier "setup hint in the dialog").** The key is looked up (`src/server/dotenv.ts`) in the process environment, then `.env.local`, then `.env` in the project root (the working directory of `quartz`; both files are in `.gitignore`). If it is missing, the component renders `null` and the emitter's `serverRoutes` returns `[]`, so there is no balloon and no `/__ai/*` route (404); the server logs `[ai-chat] disabled: no <apiKeyEnv> found …`. The check runs at server start and at page build, so adding a key needs a restart. The 503 `no-key` answer in `/__ai/chat` remains as a defensive fallback (key removed while running); `GET /__ai/status` is currently unused by the client.
+- The key must be a real API key from the Claude Console; the Claude Code / subscription OAuth token is rejected by the API. Setup is documented in `plugins/ai-chat/README.md`.
+- Not yet: consent banner, `scope: page+linked`.
 
 Notes from M1:
 
@@ -351,7 +362,7 @@ All routes: same-origin only, reject requests whose `Origin`/`Host` isn't the de
 
 ## 8. Security & privacy
 
-- **API key stays on the server**; the client never sees it. Missing key → balloon shows a setup hint instead of the chat.
+- **API key stays on the server**; the client never sees it. Read from the environment or a gitignored `.env.local` / `.env`. Missing key → the plugin is not wired at all (no balloon, no routes), see the M2 notes in §5.1.
 - **Never shipped to production (author-only).** `serverRoutes` only exist under `--serve`. The component renders and the manifest is emitted only when the build runs with `--serve`; in a normal `quartz build` `AIChat` renders `null`, so the deployed site contains no chat code and no raw sources. There is no option to enable it in production.
 - Path traversal: slug → file mapping is looked up in a server-side map built from `ctx.allSlugs`; arbitrary paths from the client are never used.
 - Only files under the configured content directory (and not matching `ignorePatterns`, e.g. `private/`) can be read or written. Pages with `draft: true` / `private` frontmatter are excluded from "linked page" context unless allowed.

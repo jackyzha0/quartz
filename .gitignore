@@ -9,6 +9,11 @@ tsconfig.tsbuildinfo
 private/
 .replit
 replit.nix
+/.idea/
 .quartz/
 quartz/cli/tui/dist/
 .turbo/
+
+# local secrets (AI chat API key)
+.env
+.env.local

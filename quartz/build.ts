@@ -377,10 +377,17 @@ async function startWatching(
     )
   }
 
-  return async () => {
+  const cleanup = async () => {
     if (discoveryTimer) clearInterval(discoveryTimer)
     await watcher.close()
   }
+  // read by the dev server (quartz/cli/handlers.js); only set when serving
+  return Object.assign(cleanup, {
+    ctx,
+    serverRoutes: argv.serve
+      ? ctx.cfg.plugins.emitters.flatMap((e) => e.serverRoutes?.(ctx) ?? [])
+      : [],
+  })
 }
 
 async function rebuild(changes: ChangeEvent[], clientRefresh: () => void, buildData: BuildData) {
