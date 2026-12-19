@@ -1,6 +1,6 @@
 # Spec: AI Chat assistant for Quartz (`AIChat`)
 
-Status: **M1 (UI shell) and M2 (server hook + read-only streaming chat) implemented in the local Quartz v5 plugin `plugins/ai-chat/`; M3–M5 not started**
+Status: **M1 (UI shell), M2 (server hook + streaming chat) and M3 (proposals, diffs, apply/reject) implemented in the local Quartz v5 plugin `plugins/ai-chat/`; M4–M5 not started**
 Branch: `v5`
 
 ## 1. Goal
@@ -186,6 +186,22 @@ Notes from M2:
 - **No API key → the plugin is not wired (decided, replaces the earlier "setup hint in the dialog").** The key is looked up (`src/server/dotenv.ts`) in the process environment, then `.env.local`, then `.env` in the project root (the working directory of `quartz`; both files are in `.gitignore`). If it is missing, the component renders `null` and the emitter's `serverRoutes` returns `[]`, so there is no balloon and no `/__ai/*` route (404); the server logs `[ai-chat] disabled: no <apiKeyEnv> found …`. The check runs at server start and at page build, so adding a key needs a restart. The 503 `no-key` answer in `/__ai/chat` remains as a defensive fallback (key removed while running); `GET /__ai/status` is currently unused by the client.
 - The key must be a real API key from the Claude Console; the Claude Code / subscription OAuth token is rejected by the API. Setup is documented in `plugins/ai-chat/README.md`.
 - Not yet: consent banner, `scope: page+linked`.
+
+Notes from M3:
+
+- **Edit tool.** With a source file the model gets one tool, `propose_edits` (`{summary, edits: [{find, replace} | {insertAfter, text}]}`). The server (`edits.ts`) finds every `find`/`insertAfter` in the **current** file: each must occur exactly once, edits must not overlap, and all-or-nothing applies. CRLF files match LF finds and keep CRLF. Frontmatter changes are flagged (`frontmatter: true` → warning in the card) and must stay valid YAML; removing the block is refused.
+- **One automatic retry.** If the edits cannot be applied, the error goes back to the model as a `tool_result` with `is_error` and it may correct once (SSE `retry` makes the client discard the text streamed so far); after that the user gets an error (“I couldn't locate the change …”).
+- **Diff.** Computed with jsdiff (`structuredPatch`, 3 lines of context, on LF text) against the file as it is on disk; the client shows it unified with word-level marks inside paired changed lines (`client/diffview.ts`).
+- **Proposals live on the server** (`proposals.ts`, in memory, 200 max) with `proposedContent`, the exact bytes Apply writes. SSE event `proposal` carries `{id, baseHash, summary, diff, frontmatter}`.
+- **Routes added:** `POST /__ai/apply` (`{slug, proposalId, baseHash}`: unknown/discarded/other page → 404, not pending → 409, hash differs from the file on disk → 409 `stale`; otherwise atomic write: temp file in the same folder + rename), `POST /__ai/reject`. `POST /__ai/reset` now also drops the page's pending proposals.
+- **Client.** The proposal card (summary, diff, Apply/Reject) follows its assistant message and is stored in the conversation (`proposals`, status pending/applied/rejected/stale). Applying marks the annotations of the originating message _addressed_ (page highlight disappears); rejecting offers “Retry with same comments”; a stale proposal offers “Regenerate on the latest version”. The model is told what became of earlier proposals (`[proposed change "…": applied]` appended to that assistant turn). The badge counts pending proposals plus draft comments. New conversation asks for confirmation when proposals are pending.
+- **No scrollbars on the diff.** In the chat the diff shows in full and wraps long lines; only the conversation scrolls. The full-screen review is the one place the diff scrolls (vertically, when it does not fit).
+- **Full-screen review.** The proposal card has an expand button (⤢) that opens the same card (whole diff, no height limit, Apply/Reject sticky at the bottom) as a full-screen overlay (`.aichat-review`, `aria-modal`, focus trapped, `Esc`/× closes it before the dialog). It follows the proposal's state, so applying or rejecting from there updates the chat card too.
+- Page reload after Apply comes from the existing websocket `rebuild`; state survives it in `sessionStorage`. If the reload were to beat the HTTP response, the card would show _Out of date_ although the change was written (not observed; the rebuild takes far longer).
+- `ANTHROPIC_BASE_URL` (environment or `.env`) redirects the API calls (proxy/gateway, or a fake API for tests).
+- `npm run check` also builds and runs `scripts/smoke.mjs`, which imports `dist/` like Quartz does. Unit tests run on the TypeScript sources and cannot see bundling problems (a bundled CommonJS dependency needed `require`; the tsup config now injects `createRequire`).
+- Verified in a browser against a fake Anthropic API: propose → diff → apply (file written, page rebuilt, card still “Applied” after reload), retry, stale after an external edit, reject, retry with same comments, new conversation with pending change. Not run against the real Anthropic API.
+- Dependencies added: `diff`, `yaml`.
 
 Notes from M1:
 
@@ -374,7 +390,7 @@ All routes: same-origin only, reject requests whose `Origin`/`Host` isn't the de
 
 - **Concurrent edits** (editor + AI): hash check → stale proposal; user is offered "regenerate on latest".
 - **Ambiguous/ missing `find`** → automatic retry with the error fed back; then surfaced to the user.
-- **Frontmatter edits**: allowed but flagged in the diff ("modifies frontmatter") and validated as parseable YAML (`gray-matter`) before apply.
+- **Frontmatter edits**: allowed but flagged in the diff ("modifies frontmatter") and validated as parseable YAML (`yaml` package) before apply.
 - **Rename/new file requests**: out of scope v1 – the assistant replies that it can only edit the open page.
 - **Folder / tag / index pages** (generated, no source file): balloon opens in chat-only mode (discuss, no edits).
 - **Transcluded content**: edits target only the page's own source; if the user asks to change transcluded text the assistant is told the origin slug and replies with instructions to open that page.

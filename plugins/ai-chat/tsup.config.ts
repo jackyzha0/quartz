@@ -72,6 +72,10 @@ export default defineConfig({
   external: SINGLETON_EXTERNALS,
   outDir: "dist",
   platform: "node",
+  // bundled CommonJS dependencies (yaml) call require() for node builtins, which an ES module lacks
+  banner: {
+    js: 'import { createRequire as __aichatCreateRequire } from "node:module"; const require = __aichatCreateRequire(import.meta.url);',
+  },
   esbuildOptions(options) {
     options.jsx = "automatic"
     options.jsxImportSource = "preact"

@@ -123,3 +123,71 @@ describe("ChatStore", () => {
     assert.strictEqual(calls, 1)
   })
 })
+
+describe("ChatStore proposals", () => {
+  const proposal = (id: string, userMessageId: string) => ({
+    id,
+    userMessageId,
+    summary: "Shorten",
+    diff: "@@ -1,1 +1,1 @@\n-a\n+b",
+    baseHash: "h",
+    frontmatter: false,
+  })
+
+  test("an assistant message can carry a pending proposal", () => {
+    const s = mk()
+    const sent = s.sendUser("p", "shorten")!
+    const m = s.addAssistant("p", "Done", proposal("pr1", sent.message.id))
+    assert.equal(m.proposalId, "pr1")
+    assert.deepEqual(
+      s.pendingProposals("p").map((p) => p.id),
+      ["pr1"],
+    )
+    s.setProposalStatus("p", "pr1", "applied")
+    assert.equal(s.pendingProposals("p").length, 0)
+    assert.equal(s.peek("p").proposals[0].status, "applied")
+  })
+
+  test("applying marks the annotations of that message addressed", () => {
+    const s = mk()
+    s.addAnnotation("p", input("one"))
+    s.addAnnotation("p", input("two"))
+    const sent = s.sendUser("p", "fix")!
+    s.addAnnotation("p", input("later"))
+    s.markAddressed("p", sent.message.id)
+    const st = s.peek("p").annotations.map((a) => a.status)
+    assert.deepEqual(st, ["addressed", "addressed", "draft"])
+  })
+
+  test("retry with same comments reopens them as drafts", () => {
+    const s = mk()
+    s.addAnnotation("p", input("one"))
+    const sent = s.sendUser("p", "fix")!
+    assert.equal(s.draftAnnotations("p").length, 0)
+    assert.equal(s.reopenAnnotations("p", sent.message.id), 1)
+    assert.equal(s.draftAnnotations("p").length, 1)
+    assert.equal(s.peek("p").annotations[0].messageId, undefined)
+  })
+
+  test("new conversation drops proposals of that page only", () => {
+    const s = mk()
+    s.addAssistant("a", "x", proposal("pa", "u"))
+    s.addAssistant("b", "y", proposal("pb", "u"))
+    s.newConversation("a")
+    assert.equal(s.peek("a").proposals.length, 0)
+    assert.equal(s.pendingProposals("b").length, 1)
+  })
+
+  test("sessions saved before proposals existed still load", () => {
+    const storage = memoryStorage()
+    storage.setItem(
+      STORAGE_KEY,
+      JSON.stringify({
+        v: 1,
+        open: true,
+        conversations: { p: { messages: [], annotations: [], draft: "", nextN: 1 } },
+      }),
+    )
+    assert.deepEqual(mk(storage).peek("p").proposals, [])
+  })
+})

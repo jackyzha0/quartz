@@ -1,6 +1,6 @@
 import { test } from "node:test"
 import assert from "node:assert/strict"
-import { ApiError, chat, readEvents } from "./api"
+import { ApiError, apply, chat, readEvents, wireText } from "./api"
 
 const enc = new TextEncoder()
 const body = (chunks: string[]) =>
@@ -68,5 +68,61 @@ test("errors carry the server code", async () => {
         void _
     },
     (e: unknown) => e instanceof ApiError && e.code === "no-key",
+  )
+})
+
+const prop = (status: "pending" | "applied" | "rejected" | "stale") => ({
+  id: "p1",
+  userMessageId: "u",
+  summary: 'Shorten "intro"',
+  diff: "",
+  baseHash: "h",
+  frontmatter: false,
+  status,
+})
+
+test("the model is told what became of a proposal", () => {
+  const m = { id: "a", role: "assistant" as const, text: "Done.", proposalId: "p1", ts: 1 }
+  assert.equal(
+    wireText(m, [prop("applied")]),
+    "Done.\n\n[proposed change \"Shorten 'intro'\": applied]",
+  )
+  assert.equal(
+    wireText({ ...m, text: "" }, [prop("rejected")]),
+    "[proposed change \"Shorten 'intro'\": rejected]",
+  )
+  assert.equal(wireText({ ...m, proposalId: undefined }, []), "Done.")
+})
+
+test("chat yields proposal and retry events", async () => {
+  const f = (async () =>
+    new Response(
+      body([
+        `event: retry\ndata: {}\n\n`,
+        `event: proposal\ndata: ${JSON.stringify({ id: "p", baseHash: "h", summary: "s", diff: "d", frontmatter: false })}\n\n`,
+        `event: done\ndata: {}\n\n`,
+      ]),
+      { status: 200 },
+    )) as unknown as typeof fetch
+  const got: string[] = []
+  for await (const ev of chat({ baseUrl: "", slug: "s", messages: [], annotations: [] }, f))
+    got.push(ev.type)
+  assert.deepEqual(got, ["retry", "proposal", "done"])
+})
+
+test("apply maps 409 to stale and 404 to gone", async () => {
+  const mk = (status: number, b: object) =>
+    (async () => new Response(JSON.stringify(b), { status })) as unknown as typeof fetch
+  assert.deepEqual(
+    await apply("", "s", { id: "p", baseHash: "h" }, mk(200, { ok: true, hash: "x" })),
+    { ok: true, hash: "x" },
+  )
+  await assert.rejects(
+    apply("", "s", { id: "p", baseHash: "h" }, mk(409, { error: "changed", code: "stale" })),
+    (e: unknown) => e instanceof ApiError && e.code === "stale",
+  )
+  await assert.rejects(
+    apply("", "s", { id: "p", baseHash: "h" }, mk(404, { error: "unknown proposal" })),
+    (e: unknown) => e instanceof ApiError && e.code === "gone",
   )
 })

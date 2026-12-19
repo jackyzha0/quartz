@@ -1,4 +1,4 @@
-import type { Provider, ProviderRequest } from "./types"
+import type { Provider, ProviderEvent, ProviderRequest } from "./types"
 
 export class ProviderError extends Error {
   constructor(
@@ -15,11 +15,11 @@ type FetchLike = typeof fetch
 export class AnthropicProvider implements Provider {
   constructor(
     private apiKey: string,
-    private baseUrl = "https://api.anthropic.com",
+    private baseUrl: string = "https://api.anthropic.com",
     private fetchImpl: FetchLike = fetch,
   ) {}
 
-  async *stream(req: ProviderRequest, signal: AbortSignal): AsyncGenerator<string> {
+  async *stream(req: ProviderRequest, signal: AbortSignal): AsyncGenerator<ProviderEvent> {
     const res = await this.fetchImpl(`${this.baseUrl}/v1/messages`, {
       method: "POST",
       signal,
@@ -34,6 +34,7 @@ export class AnthropicProvider implements Provider {
         stream: true,
         system: req.system,
         messages: req.messages,
+        ...(req.tools && req.tools.length > 0 ? { tools: req.tools } : {}),
       }),
     })
     if (!res.ok || !res.body) {
@@ -50,10 +51,19 @@ export class AnthropicProvider implements Provider {
   }
 }
 
-/** Reads an Anthropic event stream and yields the text deltas. */
-export async function* parseSse(body: ReadableStream<Uint8Array>): AsyncGenerator<string> {
+type SseEvent = {
+  type?: string
+  index?: number
+  content_block?: { type?: string; id?: string; name?: string }
+  delta?: { type?: string; text?: string; partial_json?: string }
+  error?: { message?: string }
+}
+
+/** Reads an Anthropic event stream and yields text deltas and completed tool calls. */
+export async function* parseSse(body: ReadableStream<Uint8Array>): AsyncGenerator<ProviderEvent> {
   const reader = body.getReader()
   const decoder = new TextDecoder()
+  const tools = new Map<number, { id: string; name: string; json: string }>()
   let buf = ""
   try {
     for (;;) {
@@ -70,18 +80,39 @@ export async function* parseSse(body: ReadableStream<Uint8Array>): AsyncGenerato
           .map((l) => l.slice(5).trimStart())
           .join("\n")
         if (!data) continue
-        let ev: {
-          type?: string
-          delta?: { type?: string; text?: string }
-          error?: { message?: string }
-        }
+        let ev: SseEvent
         try {
           ev = JSON.parse(data)
         } catch {
           continue
         }
-        if (ev.type === "content_block_delta" && ev.delta?.type === "text_delta" && ev.delta.text) {
-          yield ev.delta.text
+        if (ev.type === "content_block_start" && ev.content_block?.type === "tool_use") {
+          tools.set(ev.index ?? 0, {
+            id: ev.content_block.id ?? "",
+            name: ev.content_block.name ?? "",
+            json: "",
+          })
+        } else if (
+          ev.type === "content_block_delta" &&
+          ev.delta?.type === "text_delta" &&
+          ev.delta.text
+        ) {
+          yield { type: "text", text: ev.delta.text }
+        } else if (ev.type === "content_block_delta" && ev.delta?.type === "input_json_delta") {
+          const t = tools.get(ev.index ?? 0)
+          if (t) t.json += ev.delta.partial_json ?? ""
+        } else if (ev.type === "content_block_stop") {
+          const t = tools.get(ev.index ?? 0)
+          if (t) {
+            tools.delete(ev.index ?? 0)
+            let input: unknown
+            try {
+              input = t.json ? JSON.parse(t.json) : {}
+            } catch {
+              throw new ProviderError(`The AI sent an unreadable ${t.name} call`)
+            }
+            yield { type: "tool", id: t.id, name: t.name, input }
+          }
         } else if (ev.type === "error") {
           throw new ProviderError(ev.error?.message ?? "The AI provider reported an error")
         }

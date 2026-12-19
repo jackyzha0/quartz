@@ -18,10 +18,27 @@ export type Annotation = {
   messageId?: string
 }
 
+export type ProposalStatus = "pending" | "applied" | "rejected" | "stale"
+
+/** a change the AI proposed; the server holds the exact content that Apply writes */
+export type Proposal = {
+  id: string
+  /** the user message this proposal answers (its annotations are addressed when it is applied) */
+  userMessageId: string
+  summary: string
+  /** unified diff against the on-disk markdown */
+  diff: string
+  baseHash: string
+  /** the change touches the YAML frontmatter */
+  frontmatter: boolean
+  status: ProposalStatus
+}
+
 export type ChatMessage = {
   id: string
   role: "user" | "assistant"
   text: string
+  proposalId?: string
   annotationIds?: string[]
   ts: number
 }
@@ -29,6 +46,7 @@ export type ChatMessage = {
 export type Conversation = {
   messages: ChatMessage[]
   annotations: Annotation[]
+  proposals: Proposal[]
   draft: string
   nextN: number
 }

@@ -1,5 +1,13 @@
 import { MAX_ANNOTATIONS, MAX_COMMENT_CHARS, MAX_QUOTE_CHARS } from "./types"
-import type { Annotation, AnnotationInput, ChatMessage, ChatState, Conversation } from "./types"
+import type {
+  Annotation,
+  AnnotationInput,
+  ChatMessage,
+  ChatState,
+  Conversation,
+  Proposal,
+  ProposalStatus,
+} from "./types"
 
 export type StorageLike = Pick<Storage, "getItem" | "setItem">
 
@@ -16,6 +24,7 @@ export const isPending = (a: Annotation) =>
 const emptyConversation = (): Conversation => ({
   messages: [],
   annotations: [],
+  proposals: [],
   draft: "",
   nextN: 1,
 })
@@ -45,7 +54,11 @@ export class ChatStore {
       const raw = this.storage?.getItem(STORAGE_KEY)
       if (raw) {
         const parsed = JSON.parse(raw) as ChatState
-        if (parsed?.v === 1 && parsed.conversations) return parsed
+        if (parsed?.v === 1 && parsed.conversations) {
+          // sessions stored before proposals existed
+          for (const c of Object.values(parsed.conversations)) c.proposals ??= []
+          return parsed
+        }
       }
     } catch {
       // corrupted or unavailable storage: start fresh
@@ -170,16 +183,58 @@ export class ChatStore {
     return { message, annotations: attached.map((a) => ({ ...a })) }
   }
 
-  addAssistant(slug: string, text: string): ChatMessage {
+  addAssistant(slug: string, text: string, proposal?: Omit<Proposal, "status">): ChatMessage {
     const message: ChatMessage = {
       id: this.genId(),
       role: "assistant",
       text,
       ts: this.now(),
     }
-    this.conv(slug).messages.push(message)
+    const c = this.conv(slug)
+    if (proposal) {
+      message.proposalId = proposal.id
+      c.proposals.push({ ...proposal, status: "pending" })
+    }
+    c.messages.push(message)
     this.commit()
     return message
+  }
+
+  pendingProposals(slug: string): Proposal[] {
+    return this.peek(slug).proposals.filter((p) => p.status === "pending")
+  }
+
+  setProposalStatus(slug: string, id: string, status: ProposalStatus) {
+    const p = this.conv(slug).proposals.find((x) => x.id === id)
+    if (!p || p.status === status) return
+    p.status = status
+    this.commit()
+  }
+
+  /** the proposal was applied: the comments it answered are done and lose their page highlight */
+  markAddressed(slug: string, userMessageId: string) {
+    let changed = false
+    for (const a of this.conv(slug).annotations) {
+      if (a.messageId === userMessageId && a.status !== "addressed") {
+        a.status = "addressed"
+        changed = true
+      }
+    }
+    if (changed) this.commit()
+  }
+
+  /** "Retry with same comments": the annotations of a message go back to the input as drafts */
+  reopenAnnotations(slug: string, userMessageId: string): number {
+    let n = 0
+    for (const a of this.conv(slug).annotations) {
+      if (a.messageId === userMessageId && a.status !== "addressed") {
+        a.status = "draft"
+        a.messageId = undefined
+        n++
+      }
+    }
+    if (n > 0) this.commit()
+    return n
   }
 
   /**

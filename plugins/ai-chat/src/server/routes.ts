@@ -2,10 +2,13 @@ import type { IncomingMessage, ServerResponse } from "node:http"
 import { createHash } from "node:crypto"
 import fs from "node:fs/promises"
 import path from "node:path"
+import { unifiedDiff } from "./diff"
 import { lookupSetting } from "./dotenv"
-import { buildPrompt, parseChatRequest, RequestError } from "./prompt"
+import { applyEdits, parseProposal } from "./edits"
+import { buildPrompt, parseChatRequest, PROPOSE_EDITS_TOOL, RequestError } from "./prompt"
+import { ProposalStore } from "./proposals"
 import { AnthropicProvider, ProviderError } from "./provider"
-import type { Provider, RouteCtx, ServerRoute } from "./types"
+import type { Provider, ProviderMessage, RouteCtx, ServerRoute } from "./types"
 
 export type AIChatServerOptions = {
   provider?: "anthropic"
@@ -72,22 +75,48 @@ async function readBody(req: IncomingMessage): Promise<unknown> {
 }
 
 /** slug → markdown file, looked up in the server's own index; client paths are never used */
+export function resolveFile(
+  ctx: RouteCtx,
+  slug: string,
+): { title: string; full: string; rel: string } | null {
+  const entry = ctx.contentIndex?.get(slug)
+  if (!entry) return null
+  if (!entry.filePath.toLowerCase().endsWith(".md")) {
+    return { title: entry.title, full: "", rel: "" }
+  }
+  const root = path.resolve(ctx.argv.directory)
+  const full = path.resolve(root, entry.filePath)
+  if (full !== root && !full.startsWith(root + path.sep)) return null
+  return { title: entry.title, full, rel: entry.filePath }
+}
+
 export async function readSource(
   ctx: RouteCtx,
   slug: string,
 ): Promise<{ title: string; content: string; hash: string; path: string } | null> {
-  const entry = ctx.contentIndex?.get(slug)
-  if (!entry) return null
-  if (!entry.filePath.toLowerCase().endsWith(".md"))
-    return { title: entry.title, content: "", hash: "", path: "" }
-  const root = path.resolve(ctx.argv.directory)
-  const full = path.resolve(root, entry.filePath)
-  if (full !== root && !full.startsWith(root + path.sep)) return null
+  const f = resolveFile(ctx, slug)
+  if (!f) return null
+  if (!f.full) return { title: f.title, content: "", hash: "", path: "" }
   try {
-    const content = await fs.readFile(full, "utf8")
-    return { title: entry.title, content, hash: sha256(content), path: entry.filePath }
+    const content = await fs.readFile(f.full, "utf8")
+    return { title: f.title, content, hash: sha256(content), path: f.rel }
   } catch {
-    return { title: entry.title, content: "", hash: "", path: "" }
+    return { title: f.title, content: "", hash: "", path: "" }
+  }
+}
+
+/** write to a temp file next to the target, then rename over it, so a reader never sees half a file */
+export async function writeAtomic(file: string, content: string): Promise<void> {
+  const tmp = path.join(
+    path.dirname(file),
+    `.${path.basename(file)}.aichat-${process.pid}-${Date.now().toString(36)}.tmp`,
+  )
+  try {
+    await fs.writeFile(tmp, content, "utf8")
+    await fs.rename(tmp, file)
+  } catch (e) {
+    await fs.rm(tmp, { force: true })
+    throw e
   }
 }
 
@@ -100,9 +129,11 @@ export function createRoutes(opts: AIChatServerOptions = {}, deps: Deps = {}): S
     deps.provider ??
     (() => {
       const key = lookupSetting(keyName, env)
-      return key ? new AnthropicProvider(key) : null
+      // ANTHROPIC_BASE_URL: a proxy or gateway (also used to test against a fake API)
+      return key ? new AnthropicProvider(key, lookupSetting("ANTHROPIC_BASE_URL", env)) : null
     })
 
+  const proposals = new ProposalStore()
   const inflight = new Map<string, Set<AbortController>>()
   const hits = new Map<string, number[]>()
   const limited = (req: IncomingMessage) => {
@@ -160,7 +191,7 @@ export function createRoutes(opts: AIChatServerOptions = {}, deps: Deps = {}): S
           const set = inflight.get(body.slug)
           const aborted = set?.size ?? 0
           set?.forEach((c) => c.abort())
-          json(res, 200, { aborted, discarded: [] })
+          json(res, 200, { aborted, discarded: proposals.dropPending(body.slug) })
         }),
     },
     {
@@ -180,6 +211,7 @@ export function createRoutes(opts: AIChatServerOptions = {}, deps: Deps = {}): S
             })
           }
 
+          const canEdit = !!src.path
           const prompt = buildPrompt({
             title: src.title,
             source:
@@ -188,6 +220,7 @@ export function createRoutes(opts: AIChatServerOptions = {}, deps: Deps = {}): S
             messages: chat.messages,
             annotations: chat.annotations,
             maxContextTokens: opts.maxContextTokens ?? DEFAULTS.maxContextTokens,
+            canEdit,
           })
 
           const abort = new AbortController()
@@ -211,16 +244,86 @@ export function createRoutes(opts: AIChatServerOptions = {}, deps: Deps = {}): S
             annotations: prompt.located.map((a) => ({ id: a.id, range: a.range })),
           })
           try {
-            for await (const text of provider.stream(
-              {
-                system: prompt.system,
-                messages: prompt.messages,
-                model,
-                maxTokens: opts.maxTokens ?? DEFAULTS.maxTokens,
-              },
-              abort.signal,
-            )) {
-              send("token", { text })
+            let messages: ProviderMessage[] = prompt.messages
+            // one automatic retry when the model's edits cannot be applied (spec §5.5)
+            for (let round = 0; round < 2; round++) {
+              let text = ""
+              let tool: { id: string; name: string; input: unknown } | null = null
+              for await (const ev of provider.stream(
+                {
+                  system: prompt.system,
+                  messages,
+                  model,
+                  maxTokens: opts.maxTokens ?? DEFAULTS.maxTokens,
+                  tools: canEdit ? [PROPOSE_EDITS_TOOL] : undefined,
+                },
+                abort.signal,
+              )) {
+                if (ev.type === "text") {
+                  text += ev.text
+                  send("token", { text: ev.text })
+                } else if (ev.name === PROPOSE_EDITS_TOOL.name && !tool) {
+                  tool = ev
+                }
+              }
+              if (!tool || abort.signal.aborted) break
+
+              const parsed = parseProposal(tool.input)
+              // the file may have changed while the model was thinking: always edit the latest
+              const latest = parsed.ok ? await readSource(ctx, chat.slug) : null
+              const result =
+                parsed.ok && latest && latest.path
+                  ? applyEdits(latest.content, parsed.edits)
+                  : {
+                      ok: false as const,
+                      error: parsed.ok ? "The page is no longer available" : parsed.error,
+                    }
+              if (result.ok && parsed.ok && latest) {
+                const p = proposals.create({
+                  slug: chat.slug,
+                  path: latest.path,
+                  baseHash: latest.hash,
+                  proposedContent: result.content,
+                  summary: parsed.summary,
+                  diff: unifiedDiff(latest.content, result.content),
+                  frontmatter: result.frontmatterChanged,
+                })
+                send("proposal", {
+                  id: p.id,
+                  baseHash: p.baseHash,
+                  summary: p.summary,
+                  diff: p.diff,
+                  frontmatter: p.frontmatter,
+                })
+                break
+              }
+              const error = result.ok ? "invalid proposal" : result.error
+              if (round === 1) {
+                send("error", { message: `I couldn't locate the change in the page. ${error}` })
+                break
+              }
+              send("retry", {})
+              messages = [
+                ...messages,
+                {
+                  role: "assistant",
+                  content: [
+                    ...(text.trim() ? [{ type: "text" as const, text: text.trim() }] : []),
+                    { type: "tool_use" as const, id: tool.id, name: tool.name, input: tool.input },
+                  ],
+                },
+                {
+                  role: "user",
+                  content: [
+                    {
+                      type: "tool_result" as const,
+                      tool_use_id: tool.id,
+                      content: `${error} Call propose_edits again with corrected edits.`,
+                      is_error: true,
+                    },
+                  ],
+                },
+              ]
             }
             send("done", {})
           } catch (e) {
@@ -235,6 +338,57 @@ export function createRoutes(opts: AIChatServerOptions = {}, deps: Deps = {}): S
             if (set.size === 0) inflight.delete(chat.slug)
             res.end()
           }
+        }),
+    },
+    {
+      method: "POST",
+      path: "/__ai/apply",
+      handler: (req, res, ctx) =>
+        guard(req, res, async () => {
+          const b = (await readBody(req)) as Record<string, unknown>
+          if (
+            typeof b?.slug !== "string" ||
+            typeof b.proposalId !== "string" ||
+            typeof b.baseHash !== "string"
+          )
+            throw new RequestError("slug, proposalId and baseHash required")
+          const p = proposals.get(b.proposalId)
+          // unknown, discarded (new conversation) or for another page
+          if (!p || p.slug !== b.slug) throw new RequestError("unknown proposal", 404)
+          if (p.status !== "pending") throw new RequestError(`proposal is ${p.status}`, 409)
+          if (p.baseHash !== b.baseHash)
+            throw new RequestError("baseHash does not match the proposal")
+          const file = resolveFile(ctx, p.slug)
+          if (!file?.full) throw new RequestError("page not found", 404)
+          let current: string
+          try {
+            current = await fs.readFile(file.full, "utf8")
+          } catch {
+            throw new RequestError("page not found", 404)
+          }
+          if (sha256(current) !== p.baseHash) {
+            p.status = "stale"
+            return json(res, 409, {
+              error: "The page changed since this proposal was made.",
+              code: "stale",
+            })
+          }
+          await writeAtomic(file.full, p.proposedContent)
+          p.status = "applied"
+          json(res, 200, { ok: true, hash: sha256(p.proposedContent), path: p.path })
+        }),
+    },
+    {
+      method: "POST",
+      path: "/__ai/reject",
+      handler: (req, res) =>
+        guard(req, res, async () => {
+          const b = (await readBody(req)) as { proposalId?: unknown }
+          if (typeof b?.proposalId !== "string") throw new RequestError("proposalId required")
+          const p = proposals.get(b.proposalId)
+          if (!p) throw new RequestError("unknown proposal", 404)
+          if (p.status === "pending") p.status = "rejected"
+          json(res, 200, { ok: true })
         }),
     },
   ]

@@ -78,6 +78,16 @@ plugins:
       priority: 90
 ```
 
+## Changing the page
+
+Ask for a change ("shorten the intro", or select text and comment on it). The assistant replies with a **proposed change**: a diff against the file on disk, with the changed words highlighted. Nothing is written until you press **Apply**. **Reject** discards it, and "Retry with same comments" puts your comments back in the input.
+
+- The expand button (⤢) on a proposal opens it in a full-screen review with the whole diff and the same Apply / Reject buttons. `Esc` or × closes it.
+- Apply writes the markdown file in your content folder; Quartz rebuilds and the page reloads.
+- If the file changed after the proposal was made (for example you edited it in your editor), the proposal is marked **Out of date** and is not applied; use "Regenerate on the latest version".
+- Version history and rollback are not built yet, so use git to undo an applied change.
+- Generated pages (tag, folder pages) can be discussed but not changed.
+
 ## Privacy
 
 The text of the current page, the passages you select and your comments are sent to the Anthropic API. Do not use the chat on pages that must not leave your machine.
@@ -90,6 +100,7 @@ npm install          # restores tsup/tsx (quartz plugin add prunes dev dependenc
 npm run typecheck
 npm test
 npm run build        # Quartz loads dist/: rebuild, then restart the server
+npm run check        # typecheck + tests + build + smoke test of the built bundle
 ```
 
 ## Troubleshooting
@@ -101,3 +112,4 @@ npm run build        # Quartz loads dist/: rebuild, then restart the server
 | Billing / credit balance error               | Add credits in the Console under **Billing**.                                                                                |
 | Balloon missing                              | Run with `--serve` (a normal build never shows it) and make sure the plugin is `enabled: true`.                              |
 | Plugin changes have no effect                | Run `npm run build` in `plugins/ai-chat` and restart the server.                                                             |
+| "ai-chat was skipped: failed to initialise"  | The built `dist/` does not load. Run `npm run check` in `plugins/ai-chat`; its smoke test shows the error.                   |

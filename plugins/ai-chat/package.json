@@ -34,13 +34,16 @@
     "dev": "tsup --watch",
     "typecheck": "tsc --noEmit",
     "test": "tsx --test \"src/**/*.test.ts\"",
-    "check": "npm run typecheck && npm run test"
+    "smoke": "node scripts/smoke.mjs",
+    "check": "npm run typecheck && npm run test && npm run build && npm run smoke"
   },
   "peerDependencies": {
     "preact": "^10.0.0"
   },
   "dependencies": {
-    "@quartz-community/types": "^1.6.0"
+    "@quartz-community/types": "^1.6.0",
+    "diff": "^9.0.0",
+    "yaml": "^2.9.1"
   },
   "devDependencies": {
     "@types/node": "^24.10.0",

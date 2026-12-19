@@ -197,6 +197,13 @@ $semiBoldWeight: 600;
   flex-direction: column;
   gap: 0.7rem;
   overscroll-behavior: contain;
+  // children keep their natural height and the list scrolls; without this a card with
+  // overflow: hidden (a proposal) is squeezed to fit and nothing is left to scroll
+  min-height: 0;
+
+  & > * {
+    flex-shrink: 0;
+  }
 }
 
 .aichat-empty {
@@ -493,4 +500,194 @@ $semiBoldWeight: 600;
   background-color: var(--highlight);
   color: inherit;
   text-decoration: underline dotted var(--secondary);
+}
+
+// ---- proposals (diff review) ----
+.aichat-proposal {
+  align-self: stretch;
+  border: 1px solid var(--lightgray);
+  border-radius: 10px;
+  background: var(--light);
+  overflow: hidden;
+  font-size: 0.82rem;
+
+  &.applied {
+    border-color: #2f9e44;
+  }
+  &.rejected,
+  &.stale {
+    opacity: 0.8;
+  }
+
+  & .aichat-proposal-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.4rem 0.6rem;
+    background: var(--highlight);
+  }
+
+  & .aichat-status {
+    font-size: 0.7rem;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    padding: 0.05rem 0.45rem;
+    border-radius: 999px;
+    border: 1px solid currentColor;
+
+    &.applied {
+      color: #2f9e44;
+    }
+    &.stale,
+    &.rejected {
+      color: var(--gray);
+    }
+    &.pending {
+      color: var(--secondary);
+    }
+  }
+
+  & .aichat-proposal-summary {
+    padding: 0.4rem 0.6rem 0.2rem;
+    overflow-wrap: anywhere;
+  }
+
+  & .aichat-warn {
+    margin: 0.2rem 0.6rem;
+    padding: 0.15rem 0.45rem;
+    border-radius: 4px;
+    background: rgba(240, 160, 0, 0.18);
+    font-size: 0.78rem;
+  }
+
+  & .aichat-proposal-note {
+    padding: 0.3rem 0.6rem;
+    color: var(--darkgray);
+  }
+
+  & .aichat-proposal-error {
+    padding: 0.3rem 0.6rem;
+    color: #c92a2a;
+  }
+
+  & .aichat-proposal-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.4rem;
+    padding: 0.4rem 0.6rem 0.6rem;
+  }
+}
+
+// the diff never scrolls on its own: long lines wrap and the whole diff is shown. Whatever
+// scrolls is the conversation, or the full-screen review.
+.aichat-diff {
+  margin: 0.3rem 0;
+  border-top: 1px solid var(--lightgray);
+  border-bottom: 1px solid var(--lightgray);
+  font-family: var(--codeFont);
+  font-size: 0.74rem;
+  line-height: 1.45;
+
+  & .aichat-hunk-head {
+    padding: 0.1rem 0.5rem;
+    color: var(--gray);
+    background: var(--highlight);
+  }
+
+  & .aichat-dl {
+    display: flex;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+
+    & .aichat-dtext {
+      flex: 1;
+      min-width: 0;
+    }
+
+    & .aichat-sign {
+      flex: 0 0 1.4rem;
+      text-align: center;
+      user-select: none;
+      color: var(--gray);
+    }
+
+    &.add {
+      background: rgba(46, 160, 67, 0.16);
+      & mark {
+        background: rgba(46, 160, 67, 0.4);
+      }
+    }
+    &.del {
+      background: rgba(248, 81, 73, 0.16);
+      & mark {
+        background: rgba(248, 81, 73, 0.4);
+      }
+    }
+    & mark {
+      color: inherit;
+      border-radius: 2px;
+    }
+  }
+}
+
+// ---- full-screen review ----
+.aichat-expand {
+  margin-left: auto;
+  width: 1.6rem;
+  height: 1.6rem;
+  font-size: 1rem;
+}
+
+.aichat-review {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  display: flex;
+  flex-direction: column;
+  background: var(--light);
+  color: var(--darkgray);
+
+  &[hidden] {
+    display: none;
+  }
+
+  & .aichat-review-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    padding: 0.7rem 1.2rem;
+    border-bottom: 1px solid var(--lightgray);
+  }
+
+  & .aichat-review-body {
+    flex: 1;
+    overflow: auto;
+    padding: 1rem 1.2rem 0;
+
+    @media all and ($mobile) {
+      padding: 0.6rem 0.6rem 0;
+    }
+  }
+
+  & .aichat-proposal {
+    max-width: 72rem;
+    margin: 0 auto 1rem;
+    font-size: 0.95rem;
+    overflow: visible;
+  }
+
+  & .aichat-diff {
+    font-size: 0.85rem;
+  }
+
+  // keep Apply / Reject in reach while reading a long diff
+  & .aichat-proposal-actions {
+    position: sticky;
+    bottom: 0;
+    padding-top: 0.6rem;
+    background: var(--light);
+    border-top: 1px solid var(--lightgray);
+  }
 }

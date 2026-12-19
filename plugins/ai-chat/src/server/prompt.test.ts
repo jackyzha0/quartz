@@ -95,3 +95,15 @@ test("request validation enforces limits", () => {
   )
   assert.throws(() => parseChatRequest(null), RequestError)
 })
+
+test("edit rules are only offered for pages with a source", () => {
+  const args = {
+    title: "T",
+    source: "x",
+    messages: [msg("m", "user", "hi")],
+    annotations: [],
+    maxContextTokens: 1000,
+  }
+  assert.match(buildPrompt({ ...args, canEdit: true }).system, /propose_edits/)
+  assert.doesNotMatch(buildPrompt({ ...args, canEdit: false }).system, /propose_edits/)
+})

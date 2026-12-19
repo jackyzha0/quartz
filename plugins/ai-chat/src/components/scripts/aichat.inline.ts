@@ -1,9 +1,10 @@
 import type { AIChatStrings } from "../../i18n"
 import { ChatStore, isPending } from "../../client/store"
 import { findQuote, makeQuote } from "../../client/quote"
-import { chat, reset } from "../../client/api"
+import { ApiError, apply, chat, reject, reset } from "../../client/api"
+import { parseDiff } from "../../client/diffview"
 import { MAX_COMMENT_CHARS } from "../../client/types"
-import type { Annotation, AnnotationInput } from "../../client/types"
+import type { Annotation, AnnotationInput, Proposal } from "../../client/types"
 
 type Config = { slug: string; title: string; baseUrl: string; strings: AIChatStrings }
 
@@ -25,7 +26,18 @@ function safeSessionStorage(): Storage | null {
 
 const store = new ChatStore(safeSessionStorage())
 
-type Streaming = { slug: string; text: string; abort: AbortController }
+type Streaming = {
+  slug: string
+  text: string
+  abort: AbortController
+  userMessageId: string
+  proposal?: Omit<Proposal, "userMessageId" | "status">
+}
+/** proposals being applied right now, and why the last attempt failed (module scope: survives navigation) */
+const applying = new Set<string>()
+const applyErrors = new Map<string, string>()
+/** the proposal open in the full-screen review (module scope, like the chat itself) */
+let reviewId: string | null = null
 let streaming: Streaming | null = null
 let activeRender: (() => void) | null = null
 let activeStreamUpdate: (() => void) | null = null
@@ -277,7 +289,39 @@ function mount(root: HTMLElement, cfg: Config) {
   )
   const tip = h("div", { class: "aichat-tooltip", hidden: true })
 
-  root.append(dialog, selBtn, pop, tip)
+  // ---- full-screen review of one proposal ----
+  const reviewClose = h("button", {
+    type: "button",
+    class: "aichat-icon-btn aichat-review-close",
+    title: t.close,
+    "aria-label": t.close,
+    text: "×",
+  })
+  const reviewBody = h("div", { class: "aichat-review-body" })
+  const review = h(
+    "section",
+    {
+      class: "aichat-review",
+      role: "dialog",
+      "aria-modal": "true",
+      "aria-label": t.reviewTitle,
+      hidden: true,
+    },
+    h(
+      "header",
+      { class: "aichat-header aichat-review-head" },
+      h(
+        "div",
+        { class: "aichat-heading" },
+        h("strong", { text: t.reviewTitle }),
+        h("span", { class: "aichat-page", text: cfg.title }),
+      ),
+      reviewClose,
+    ),
+    reviewBody,
+  )
+
+  root.append(dialog, review, selBtn, pop, tip)
 
   // ---- local UI state (per mount) ----
   let current: SelectionInfo | null = null
@@ -357,6 +401,175 @@ function mount(root: HTMLElement, cfg: Config) {
     return el
   }
 
+  function diffView(diff: string, full = false): HTMLElement {
+    const view = h("div", {
+      class: "aichat-diff" + (full ? " full" : ""),
+      role: "region",
+      "aria-label": t.proposalTitle,
+    })
+    const hunks = parseDiff(diff)
+    if (hunks.length === 0) view.append(h("div", { class: "aichat-hunk-head", text: t.diffEmpty }))
+    for (const hunk of hunks) {
+      view.append(h("div", { class: "aichat-hunk-head", text: hunk.header }))
+      for (const line of hunk.lines) {
+        const sign = line.kind === "add" ? "+" : line.kind === "del" ? "−" : " "
+        const body = h("span", { class: "aichat-dtext" })
+        for (const seg of line.segments) {
+          body.append(
+            seg.changed ? h("mark", { text: seg.text }) : document.createTextNode(seg.text),
+          )
+        }
+        view.append(
+          h(
+            "div",
+            { class: `aichat-dl ${line.kind}` },
+            h("span", { class: "aichat-sign", text: sign }),
+            body,
+          ),
+        )
+      }
+    }
+    return view
+  }
+
+  function proposalCard(p: Proposal, full = false): HTMLElement {
+    const busy = applying.has(p.id)
+    const label = {
+      pending: t.statusPending,
+      applied: t.statusApplied,
+      rejected: t.statusRejected,
+      stale: t.statusStale,
+    }[p.status]
+    const card = h(
+      "div",
+      { class: `aichat-proposal ${p.status}` },
+      h(
+        "div",
+        { class: "aichat-proposal-head" },
+        h("strong", { text: t.proposalTitle }),
+        h("span", { class: `aichat-status ${p.status}`, text: label }),
+      ),
+      h("div", { class: "aichat-proposal-summary", text: p.summary }),
+    )
+    if (!full) {
+      const expand = h("button", {
+        type: "button",
+        class: "aichat-icon-btn aichat-expand",
+        title: t.expand,
+        "aria-label": t.expand,
+        text: "⤢",
+      })
+      expand.addEventListener("click", () => openReview(p))
+      card.querySelector(".aichat-proposal-head")?.append(expand)
+    }
+    if (p.frontmatter)
+      card.append(h("div", { class: "aichat-warn", text: `⚠ ${t.frontmatterWarning}` }))
+    card.append(diffView(p.diff, full))
+    const error = applyErrors.get(p.id)
+    if (error) card.append(h("div", { class: "aichat-proposal-error", role: "alert", text: error }))
+    const actions = h("div", { class: "aichat-proposal-actions" })
+    if (p.status === "pending") {
+      const applyBtn = h("button", {
+        type: "button",
+        class: "aichat-btn primary",
+        text: busy ? t.applying : t.apply,
+        disabled: busy,
+      })
+      const rejectBtn = h("button", {
+        type: "button",
+        class: "aichat-btn",
+        text: t.reject,
+        disabled: busy,
+      })
+      applyBtn.addEventListener("click", () => void applyProposal(p))
+      rejectBtn.addEventListener("click", () => rejectProposal(p))
+      actions.append(applyBtn, rejectBtn)
+    } else if (p.status === "applied") {
+      card.append(h("div", { class: "aichat-proposal-note", text: t.appliedHint }))
+    } else if (p.status === "stale") {
+      card.append(h("div", { class: "aichat-proposal-note", text: t.staleHint }))
+      const again = h("button", {
+        type: "button",
+        class: "aichat-btn primary",
+        text: t.regenerate,
+        disabled: !!streaming,
+      })
+      again.addEventListener("click", () => {
+        input.value = t.regeneratePrompt
+        void send()
+      })
+      actions.append(again)
+    } else if (
+      p.status === "rejected" &&
+      conv().annotations.some((a) => a.messageId === p.userMessageId && a.status !== "addressed")
+    ) {
+      const retry = h("button", { type: "button", class: "aichat-btn", text: t.retryComments })
+      retry.addEventListener("click", () => {
+        store.reopenAnnotations(slug, p.userMessageId)
+        input.focus()
+      })
+      actions.append(retry)
+    }
+    if (actions.childNodes.length > 0) card.append(actions)
+    return card
+  }
+
+  function openReview(p: Proposal) {
+    reviewId = p.id
+    render()
+    reviewClose.focus()
+  }
+
+  function closeReview() {
+    reviewId = null
+    render()
+    if (store.isOpen()) input.focus({ preventScroll: true })
+  }
+
+  function renderReview() {
+    const p = reviewId ? conv().proposals.find((x) => x.id === reviewId) : undefined
+    if (!p) {
+      reviewId = null
+      review.hidden = true
+      return
+    }
+    const keep = reviewBody.scrollTop
+    reviewBody.replaceChildren(proposalCard(p, true))
+    review.hidden = false
+    reviewBody.scrollTop = keep
+  }
+
+  reviewClose.addEventListener("click", closeReview)
+
+  async function applyProposal(p: Proposal) {
+    if (applying.has(p.id)) return
+    applying.add(p.id)
+    applyErrors.delete(p.id)
+    render()
+    try {
+      await apply(cfg.baseUrl, slug, p)
+      store.setProposalStatus(slug, p.id, "applied")
+      store.markAddressed(slug, p.userMessageId)
+    } catch (e) {
+      if (e instanceof ApiError && e.code === "stale") {
+        store.setProposalStatus(slug, p.id, "stale")
+      } else if (e instanceof ApiError && e.code === "gone") {
+        store.setProposalStatus(slug, p.id, "stale")
+        applyErrors.set(p.id, t.proposalGone)
+      } else {
+        applyErrors.set(p.id, `${t.applyFailed} ${e instanceof Error ? e.message : String(e)}`)
+      }
+    } finally {
+      applying.delete(p.id)
+      activeRender?.()
+    }
+  }
+
+  function rejectProposal(p: Proposal) {
+    store.setProposalStatus(slug, p.id, "rejected")
+    void reject(cfg.baseUrl, p.id)
+  }
+
   function renderMessages() {
     const c = conv()
     const stickToBottom = messages.scrollHeight - messages.scrollTop - messages.clientHeight < 80
@@ -388,7 +601,9 @@ function mount(root: HTMLElement, cfg: Config) {
       const anns = (m.annotationIds ?? [])
         .map((id) => c.annotations.find((a) => a.id === id))
         .filter((a): a is Annotation => !!a)
-      messages.append(bubble(m.role, m.text, anns))
+      if (m.text || !m.proposalId) messages.append(bubble(m.role, m.text, anns))
+      const proposal = m.proposalId ? c.proposals.find((p) => p.id === m.proposalId) : undefined
+      if (proposal) messages.append(proposalCard(proposal))
     }
     if (live) messages.append(bubble("assistant", live.text, [], "aichat-streaming"))
     if (stickToBottom || c.messages.length !== lastMessageCount)
@@ -438,7 +653,7 @@ function mount(root: HTMLElement, cfg: Config) {
     const open = store.isOpen()
     dialog.hidden = !open
     balloon.setAttribute("aria-expanded", String(open))
-    const pending = store.draftAnnotations(slug).length
+    const pending = store.draftAnnotations(slug).length + store.pendingProposals(slug).length
     badge.hidden = pending === 0
     badge.textContent = String(pending)
     newBtn.disabled = store.isEmpty(slug) && !(streaming && streaming.slug === slug)
@@ -446,6 +661,7 @@ function mount(root: HTMLElement, cfg: Config) {
     sendBtn.disabled = !!streaming
     if (input.value !== conv().draft) input.value = conv().draft
     renderMessages()
+    renderReview()
     renderChips()
     syncHighlights()
   }
@@ -467,7 +683,12 @@ function mount(root: HTMLElement, cfg: Config) {
 
   function requestNew() {
     if (newBtn.disabled) return
-    if (streaming && streaming.slug === slug) {
+    const pendingChanges = store.pendingProposals(slug).length
+    if ((streaming && streaming.slug === slug) || pendingChanges > 0) {
+      confirmText.textContent =
+        pendingChanges > 0
+          ? t.confirmNewPending.replace("{n}", String(pendingChanges))
+          : t.confirmNew
       confirming = true
       render()
       confirmYes.focus()
@@ -482,7 +703,12 @@ function mount(root: HTMLElement, cfg: Config) {
     const sent = store.sendUser(slug, input.value)
     if (!sent) return
     input.value = ""
-    const s: Streaming = { slug, text: "", abort: new AbortController() }
+    const s: Streaming = {
+      slug,
+      text: "",
+      abort: new AbortController(),
+      userMessageId: sent.message.id,
+    }
     streaming = s
     render()
     try {
@@ -491,16 +717,26 @@ function mount(root: HTMLElement, cfg: Config) {
         slug: s.slug,
         messages: conv().messages,
         annotations: conv().annotations,
+        proposals: conv().proposals,
         signal: s.abort.signal,
       })) {
-        if (ev.type !== "token") continue
-        s.text += ev.text
+        if (ev.type === "token") s.text += ev.text
+        else if (ev.type === "retry") s.text = ""
+        else if (ev.type === "proposal") s.proposal = ev.proposal
+        else continue
         activeStreamUpdate?.()
       }
-      store.addAssistant(s.slug, s.text)
+      store.addAssistant(
+        s.slug,
+        s.text,
+        s.proposal && { ...s.proposal, userMessageId: s.userMessageId },
+      )
     } catch (e) {
       if (!(e instanceof DOMException && e.name === "AbortError"))
-        store.addAssistant(s.slug, e instanceof Error ? e.message : String(e))
+        store.addAssistant(
+          s.slug,
+          [s.text, e instanceof Error ? e.message : String(e)].filter(Boolean).join("\n\n"),
+        )
     } finally {
       if (streaming === s) streaming = null
       activeRender?.()
@@ -696,7 +932,10 @@ function mount(root: HTMLElement, cfg: Config) {
       return
     }
     if (e.key === "Escape") {
-      if (!pop.hidden) {
+      if (!review.hidden) {
+        closeReview()
+        e.preventDefault()
+      } else if (!pop.hidden) {
         closePopover()
         e.preventDefault()
       } else if (!tip.hidden) {
@@ -718,9 +957,10 @@ function mount(root: HTMLElement, cfg: Config) {
       requestNew()
       return
     }
-    if (e.key === "Tab" && store.isOpen() && dialog.contains(document.activeElement)) {
+    const trap = !review.hidden ? review : store.isOpen() ? dialog : null
+    if (e.key === "Tab" && trap && trap.contains(document.activeElement)) {
       const f = Array.from(
-        dialog.querySelectorAll<HTMLElement>("button:not([disabled]), textarea"),
+        trap.querySelectorAll<HTMLElement>("button:not([disabled]), textarea"),
       ).filter((el) => el.offsetParent !== null)
       if (f.length === 0) return
       const first = f[0]

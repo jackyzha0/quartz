@@ -518,6 +518,12 @@ export async function handleBuild(argv) {
           directoryListing: false,
           headers: [
             {
+              // the scripts have no content hash while serving: make the browser revalidate, so a
+              // restarted server (or a rebuilt plugin) never runs against an old cached script
+              source: "**",
+              headers: [{ key: "Cache-Control", value: "no-cache" }],
+            },
+            {
               source: "**/*.*",
               headers: [{ key: "Content-Disposition", value: "inline" }],
             },
