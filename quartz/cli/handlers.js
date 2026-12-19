@@ -518,6 +518,12 @@ export async function handleBuild(argv) {
           directoryListing: false,
           headers: [
             {
+              // the scripts have no content hash while serving: make the browser revalidate, so a
+              // restarted server (or a rebuilt plugin) never runs against an old cached script
+              source: "**",
+              headers: [{ key: "Cache-Control", value: "no-cache" }],
+            },
+            {
               source: "**/*.*",
               headers: [{ key: "Content-Disposition", value: "inline" }],
             },
@@ -554,6 +560,25 @@ export async function handleBuild(argv) {
       }
 
       let fp = req.url?.split("?")[0] ?? "/"
+
+      // routes added by plugins (emitter `serverRoutes`), e.g. /__ai/chat
+      if (fp.startsWith("/__")) {
+        const route = (cleanupBuild?.serverRoutes ?? []).find(
+          (r) => r.path === fp && r.method === req.method,
+        )
+        if (route) {
+          const release = await buildMutex.acquire()
+          release() // wait out a running rebuild, but never hold the lock while streaming
+          try {
+            await route.handler(req, res, cleanupBuild.ctx)
+          } catch (err) {
+            console.log(styleText("red", `[500] ${fp}: ${err?.message ?? err}`))
+            if (!res.headersSent) res.writeHead(500, { "Content-Type": "application/json" })
+            if (!res.writableEnded) res.end(JSON.stringify({ error: "internal error" }))
+          }
+          return
+        }
+      }
 
       // handle redirects
       if (fp.endsWith("/")) {

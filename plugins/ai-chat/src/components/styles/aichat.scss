@@ -1,0 +1,693 @@
+// same values as Quartz core (quartz/styles/variables.scss); plugins cannot import core scss
+$mobile: "(max-width: 800px)";
+$semiBoldWeight: 600;
+
+.aichat {
+  // the balloon and dialog are position: fixed, so this wrapper takes no space
+  position: static;
+  font-family: var(--bodyFont);
+  color: var(--darkgray);
+
+  @media print {
+    display: none;
+  }
+
+  & button,
+  & textarea {
+    font-family: inherit;
+  }
+}
+
+.aichat-balloon {
+  position: fixed;
+  right: 1.5rem;
+  bottom: 1.5rem;
+  z-index: 900;
+  width: 3.4rem;
+  height: 3.4rem;
+  border-radius: 50%;
+  border: none;
+  padding: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  color: var(--light);
+  background: var(--secondary);
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.25);
+  transition:
+    transform 0.15s ease,
+    box-shadow 0.15s ease;
+
+  &:hover {
+    transform: scale(1.06);
+  }
+
+  &:focus-visible {
+    outline: 3px solid var(--tertiary);
+    outline-offset: 2px;
+  }
+
+  & .aichat-badge {
+    position: absolute;
+    top: -0.2rem;
+    right: -0.2rem;
+    min-width: 1.3rem;
+    height: 1.3rem;
+    padding: 0 0.3rem;
+    box-sizing: border-box;
+    border-radius: 0.65rem;
+    background: var(--tertiary);
+    color: var(--dark);
+    font-size: 0.75rem;
+    font-weight: $semiBoldWeight;
+    line-height: 1.3rem;
+    text-align: center;
+
+    &[hidden] {
+      display: none;
+    }
+  }
+}
+
+.aichat-dialog {
+  position: fixed;
+  right: 1.5rem;
+  bottom: 5.9rem;
+  z-index: 901;
+  width: min(26rem, calc(100vw - 2rem));
+  height: min(38rem, calc(100vh - 8rem));
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  background: var(--light);
+  border: 1px solid var(--lightgray);
+  border-radius: 10px;
+  box-shadow: 0 10px 34px rgba(0, 0, 0, 0.28);
+  overflow: hidden;
+
+  &[hidden] {
+    display: none;
+  }
+
+  @media all and ($mobile) {
+    right: 0;
+    bottom: 0;
+    width: 100vw;
+    height: 100dvh;
+    border-radius: 0;
+    border: none;
+  }
+}
+
+.aichat-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding: 0.6rem 0.8rem;
+  border-bottom: 1px solid var(--lightgray);
+
+  & .aichat-heading {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    line-height: 1.2;
+
+    & strong {
+      color: var(--dark);
+    }
+  }
+
+  & .aichat-page {
+    font-size: 0.8rem;
+    color: var(--gray);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  & .aichat-header-actions {
+    display: flex;
+    gap: 0.25rem;
+    flex-shrink: 0;
+  }
+}
+
+.aichat-icon-btn {
+  width: 2rem;
+  height: 2rem;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--darkgray);
+  font-size: 1.25rem;
+  line-height: 1;
+  cursor: pointer;
+
+  &:hover:not(:disabled) {
+    background: var(--highlight);
+  }
+
+  &:disabled {
+    opacity: 0.35;
+    cursor: default;
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--secondary);
+  }
+}
+
+.aichat-btn {
+  padding: 0.3rem 0.7rem;
+  border: 1px solid var(--lightgray);
+  border-radius: 6px;
+  background: var(--light);
+  color: var(--darkgray);
+  cursor: pointer;
+  font-size: 0.9rem;
+
+  &:hover:not(:disabled) {
+    border-color: var(--secondary);
+  }
+
+  &.primary {
+    background: var(--secondary);
+    border-color: var(--secondary);
+    color: var(--light);
+  }
+
+  &:disabled {
+    opacity: 0.5;
+    cursor: default;
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--tertiary);
+    outline-offset: 1px;
+  }
+}
+
+.aichat-messages {
+  flex: 1;
+  overflow-y: auto;
+  padding: 0.8rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.7rem;
+  overscroll-behavior: contain;
+  // children keep their natural height and the list scrolls; without this a card with
+  // overflow: hidden (a proposal) is squeezed to fit and nothing is left to scroll
+  min-height: 0;
+
+  & > * {
+    flex-shrink: 0;
+  }
+}
+
+.aichat-empty {
+  margin: auto 0;
+  text-align: center;
+  color: var(--gray);
+
+  & p {
+    margin: 0 0 0.8rem;
+  }
+}
+
+.aichat-suggestions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.4rem;
+}
+
+.aichat-suggestion {
+  padding: 0.25rem 0.7rem;
+  border: 1px solid var(--lightgray);
+  border-radius: 999px;
+  background: var(--light);
+  color: var(--darkgray);
+  cursor: pointer;
+  font-size: 0.85rem;
+
+  &:hover {
+    border-color: var(--secondary);
+    color: var(--secondary);
+  }
+}
+
+.aichat-msg {
+  max-width: 92%;
+  padding: 0.5rem 0.7rem;
+  border-radius: 10px;
+  background: var(--highlight);
+
+  &.user {
+    align-self: flex-end;
+    background: var(--secondary);
+    color: var(--light);
+
+    & .aichat-ann {
+      color: inherit;
+    }
+  }
+
+  &.assistant {
+    align-self: flex-start;
+  }
+
+  & .aichat-role {
+    font-size: 0.7rem;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    opacity: 0.7;
+    margin-bottom: 0.15rem;
+  }
+
+  & .aichat-text {
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
+
+  &.aichat-streaming .aichat-text:empty::after {
+    content: "…";
+  }
+}
+
+.aichat-msg-anns {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  margin: 0.2rem 0 0.4rem;
+  padding-left: 0.5rem;
+  border-left: 2px solid currentColor;
+  font-size: 0.82rem;
+}
+
+.aichat-ann {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  align-items: baseline;
+
+  &.orphaned {
+    opacity: 0.6;
+    font-style: italic;
+  }
+
+  & .aichat-ann-n {
+    font-weight: $semiBoldWeight;
+  }
+
+  & .aichat-ann-quote {
+    opacity: 0.85;
+  }
+
+  & .aichat-ann-comment {
+    font-weight: $semiBoldWeight;
+  }
+}
+
+.aichat-confirm {
+  padding: 0.6rem 0.8rem;
+  border-top: 1px solid var(--lightgray);
+  background: var(--highlight);
+  font-size: 0.9rem;
+
+  &[hidden] {
+    display: none;
+  }
+
+  & .aichat-confirm-actions {
+    display: flex;
+    gap: 0.4rem;
+    margin-top: 0.4rem;
+  }
+}
+
+.aichat-chips {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+  max-height: 9rem;
+  overflow-y: auto;
+  padding: 0 0.8rem;
+
+  &:not(:empty) {
+    padding-top: 0.5rem;
+    border-top: 1px solid var(--lightgray);
+  }
+}
+
+.aichat-chip {
+  display: flex;
+  align-items: stretch;
+  border: 1px solid var(--lightgray);
+  border-left: 3px solid var(--tertiary);
+  border-radius: 6px;
+  background: var(--light);
+  font-size: 0.82rem;
+
+  &.orphaned {
+    opacity: 0.6;
+    border-left-color: var(--gray);
+  }
+
+  & .aichat-chip-body {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.1rem 0.4rem;
+    padding: 0.25rem 0.5rem;
+    border: none;
+    background: transparent;
+    color: var(--darkgray);
+    text-align: left;
+    cursor: pointer;
+    overflow-wrap: anywhere;
+  }
+
+  & .aichat-ann-n {
+    font-weight: $semiBoldWeight;
+    color: var(--secondary);
+  }
+
+  & .aichat-ann-comment {
+    font-weight: $semiBoldWeight;
+  }
+
+  & .aichat-chip-remove {
+    border: none;
+    background: transparent;
+    color: var(--gray);
+    padding: 0 0.6rem;
+    cursor: pointer;
+
+    &:hover {
+      color: var(--dark);
+    }
+  }
+}
+
+.aichat-form {
+  display: flex;
+  gap: 0.5rem;
+  align-items: flex-end;
+  padding: 0.6rem 0.8rem 0.8rem;
+
+  & .aichat-input {
+    flex: 1;
+    resize: none;
+    padding: 0.4rem 0.5rem;
+    border: 1px solid var(--lightgray);
+    border-radius: 6px;
+    background: var(--light);
+    color: var(--dark);
+    font-size: 0.95rem;
+
+    &:focus {
+      outline: 2px solid var(--secondary);
+      outline-offset: -1px;
+    }
+  }
+}
+
+// --- selection → comment flow ---
+
+.aichat-selection-btn,
+.aichat-popover,
+.aichat-tooltip {
+  position: fixed;
+  z-index: 950;
+}
+
+.aichat-selection-btn {
+  padding: 0.3rem 0.65rem;
+  border: 1px solid var(--secondary);
+  border-radius: 6px;
+  background: var(--light);
+  color: var(--secondary);
+  font-size: 0.85rem;
+  cursor: pointer;
+  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.22);
+
+  &[hidden] {
+    display: none;
+  }
+}
+
+.aichat-popover,
+.aichat-tooltip {
+  width: min(20rem, calc(100vw - 1rem));
+  box-sizing: border-box;
+  padding: 0.6rem;
+  border: 1px solid var(--lightgray);
+  border-radius: 8px;
+  background: var(--light);
+  box-shadow: 0 6px 22px rgba(0, 0, 0, 0.25);
+  font-size: 0.9rem;
+
+  &[hidden] {
+    display: none;
+  }
+}
+
+.aichat-popover {
+  & .aichat-pop-input {
+    width: 100%;
+    box-sizing: border-box;
+    resize: vertical;
+    padding: 0.4rem 0.5rem;
+    border: 1px solid var(--lightgray);
+    border-radius: 6px;
+    background: var(--light);
+    color: var(--dark);
+  }
+
+  & .aichat-pop-error {
+    margin-top: 0.3rem;
+    color: #c0392b;
+    font-size: 0.82rem;
+
+    &[hidden] {
+      display: none;
+    }
+  }
+
+  & .aichat-pop-actions,
+  & + .aichat-tooltip .aichat-tip-actions {
+    display: flex;
+    gap: 0.4rem;
+    margin-top: 0.5rem;
+  }
+}
+
+.aichat-tooltip .aichat-tip-actions {
+  display: flex;
+  gap: 0.4rem;
+  margin-top: 0.5rem;
+}
+
+::highlight(aichat-annotation) {
+  background-color: var(--textHighlight);
+  color: inherit;
+}
+
+::highlight(aichat-annotation-sent) {
+  background-color: var(--highlight);
+  color: inherit;
+  text-decoration: underline dotted var(--secondary);
+}
+
+// ---- proposals (diff review) ----
+.aichat-proposal {
+  align-self: stretch;
+  border: 1px solid var(--lightgray);
+  border-radius: 10px;
+  background: var(--light);
+  overflow: hidden;
+  font-size: 0.82rem;
+
+  &.applied {
+    border-color: #2f9e44;
+  }
+  &.rejected,
+  &.stale {
+    opacity: 0.8;
+  }
+
+  & .aichat-proposal-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.4rem 0.6rem;
+    background: var(--highlight);
+  }
+
+  & .aichat-status {
+    font-size: 0.7rem;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    padding: 0.05rem 0.45rem;
+    border-radius: 999px;
+    border: 1px solid currentColor;
+
+    &.applied {
+      color: #2f9e44;
+    }
+    &.stale,
+    &.rejected {
+      color: var(--gray);
+    }
+    &.pending {
+      color: var(--secondary);
+    }
+  }
+
+  & .aichat-proposal-summary {
+    padding: 0.4rem 0.6rem 0.2rem;
+    overflow-wrap: anywhere;
+  }
+
+  & .aichat-warn {
+    margin: 0.2rem 0.6rem;
+    padding: 0.15rem 0.45rem;
+    border-radius: 4px;
+    background: rgba(240, 160, 0, 0.18);
+    font-size: 0.78rem;
+  }
+
+  & .aichat-proposal-note {
+    padding: 0.3rem 0.6rem;
+    color: var(--darkgray);
+  }
+
+  & .aichat-proposal-error {
+    padding: 0.3rem 0.6rem;
+    color: #c92a2a;
+  }
+
+  & .aichat-proposal-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.4rem;
+    padding: 0.4rem 0.6rem 0.6rem;
+  }
+}
+
+// the diff never scrolls on its own: long lines wrap and the whole diff is shown. Whatever
+// scrolls is the conversation, or the full-screen review.
+.aichat-diff {
+  margin: 0.3rem 0;
+  border-top: 1px solid var(--lightgray);
+  border-bottom: 1px solid var(--lightgray);
+  font-family: var(--codeFont);
+  font-size: 0.74rem;
+  line-height: 1.45;
+
+  & .aichat-hunk-head {
+    padding: 0.1rem 0.5rem;
+    color: var(--gray);
+    background: var(--highlight);
+  }
+
+  & .aichat-dl {
+    display: flex;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+
+    & .aichat-dtext {
+      flex: 1;
+      min-width: 0;
+    }
+
+    & .aichat-sign {
+      flex: 0 0 1.4rem;
+      text-align: center;
+      user-select: none;
+      color: var(--gray);
+    }
+
+    &.add {
+      background: rgba(46, 160, 67, 0.16);
+      & mark {
+        background: rgba(46, 160, 67, 0.4);
+      }
+    }
+    &.del {
+      background: rgba(248, 81, 73, 0.16);
+      & mark {
+        background: rgba(248, 81, 73, 0.4);
+      }
+    }
+    & mark {
+      color: inherit;
+      border-radius: 2px;
+    }
+  }
+}
+
+// ---- full-screen review ----
+.aichat-expand {
+  margin-left: auto;
+  width: 1.6rem;
+  height: 1.6rem;
+  font-size: 1rem;
+}
+
+.aichat-review {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  display: flex;
+  flex-direction: column;
+  background: var(--light);
+  color: var(--darkgray);
+
+  &[hidden] {
+    display: none;
+  }
+
+  & .aichat-review-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    padding: 0.7rem 1.2rem;
+    border-bottom: 1px solid var(--lightgray);
+  }
+
+  & .aichat-review-body {
+    flex: 1;
+    overflow: auto;
+    padding: 1rem 1.2rem 0;
+
+    @media all and ($mobile) {
+      padding: 0.6rem 0.6rem 0;
+    }
+  }
+
+  & .aichat-proposal {
+    max-width: 72rem;
+    margin: 0 auto 1rem;
+    font-size: 0.95rem;
+    overflow: visible;
+  }
+
+  & .aichat-diff {
+    font-size: 0.85rem;
+  }
+
+  // keep Apply / Reject in reach while reading a long diff
+  & .aichat-proposal-actions {
+    position: sticky;
+    bottom: 0;
+    padding-top: 0.6rem;
+    background: var(--light);
+    border-top: 1px solid var(--lightgray);
+  }
+}
