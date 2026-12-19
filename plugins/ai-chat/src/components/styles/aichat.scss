@@ -802,3 +802,97 @@ $semiBoldWeight: 600;
     }
   }
 }
+
+// ---- markdown answers, errors, consent ----
+.aichat-md {
+  white-space: normal;
+
+  & > :first-child {
+    margin-top: 0;
+  }
+  & > :last-child {
+    margin-bottom: 0;
+  }
+
+  & p,
+  & ul,
+  & ol,
+  & blockquote,
+  & pre {
+    margin: 0.4rem 0;
+  }
+
+  & ul,
+  & ol {
+    padding-left: 1.3rem;
+  }
+
+  & blockquote {
+    padding-left: 0.6rem;
+    border-left: 3px solid var(--lightgray);
+    color: var(--darkgray);
+  }
+
+  & code {
+    font-family: var(--codeFont);
+    font-size: 0.85em;
+    padding: 0.05rem 0.25rem;
+    border-radius: 4px;
+    background: var(--lightgray);
+  }
+
+  & pre {
+    padding: 0.5rem 0.6rem;
+    border-radius: 6px;
+    background: var(--light);
+    border: 1px solid var(--lightgray);
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+
+    & code {
+      padding: 0;
+      background: transparent;
+    }
+  }
+
+  & a {
+    color: var(--secondary);
+  }
+
+  & .aichat-md-h {
+    margin: 0.5rem 0 0.2rem;
+    font-weight: $semiBoldWeight;
+    color: var(--dark);
+  }
+  & .aichat-md-h1 {
+    font-size: 1.1rem;
+  }
+  & .aichat-md-h2 {
+    font-size: 1.02rem;
+  }
+}
+
+.aichat-msg.error {
+  border: 1px solid #c92a2a;
+  background: transparent;
+  color: #c92a2a;
+
+  & .aichat-error-actions {
+    margin-top: 0.4rem;
+  }
+}
+
+.aichat-consent {
+  padding: 0.6rem 0.8rem;
+  border-top: 1px solid var(--lightgray);
+  background: var(--highlight);
+  font-size: 0.82rem;
+
+  &[hidden] {
+    display: none;
+  }
+
+  & p {
+    margin: 0.3rem 0 0.5rem;
+  }
+}

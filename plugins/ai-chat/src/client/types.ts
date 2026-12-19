@@ -13,6 +13,8 @@ export type Annotation = {
   suffix: string
   headingId?: string
   blockIndex?: number
+  /** slug of the page this text is transcluded from, when it is not the open page's own text */
+  origin?: string
   comment: string
   status: AnnotationStatus
   messageId?: string
@@ -38,6 +40,8 @@ export type ChatMessage = {
   id: string
   role: "user" | "assistant"
   text: string
+  /** an error shown in the conversation (with Retry); never sent to the model */
+  error?: boolean
   proposalId?: string
   annotationIds?: string[]
   ts: number
@@ -83,5 +87,6 @@ export type AnnotationInput = {
   suffix: string
   headingId?: string
   blockIndex?: number
+  origin?: string
   comment: string
 }

@@ -172,3 +172,55 @@ test("history calls send the session id and map errors", async () => {
     (e: unknown) => e instanceof ApiError && e.code === "empty",
   )
 })
+
+test("error messages stay in the chat and are never sent to the model", async () => {
+  let sent: any
+  const f = (async (_u: string, init: RequestInit) => {
+    sent = JSON.parse(String(init.body))
+    return new Response(body([`event: done\ndata: {}\n\n`]), { status: 200 })
+  }) as unknown as typeof fetch
+  const messages = [
+    { id: "u", role: "user" as const, text: "hi", ts: 1 },
+    { id: "e", role: "assistant" as const, text: "Rate limited", error: true, ts: 2 },
+  ]
+  for await (const _ of chat(
+    { baseUrl: "", slug: "s", sid: "session-1", messages, annotations: [] },
+    f,
+  ))
+    void _
+  assert.deepEqual(
+    sent.messages.map((m: any) => m.id),
+    ["u"],
+  )
+})
+
+test("the transclusion origin of an annotation is sent", async () => {
+  let sent: any
+  const f = (async (_u: string, init: RequestInit) => {
+    sent = JSON.parse(String(init.body))
+    return new Response(body([`event: done\ndata: {}\n\n`]), { status: 200 })
+  }) as unknown as typeof fetch
+  const a = {
+    id: "a",
+    n: 1,
+    quote: "q",
+    prefix: "",
+    suffix: "",
+    comment: "",
+    status: "sent" as const,
+    messageId: "u",
+    origin: "other/page",
+  }
+  for await (const _ of chat(
+    {
+      baseUrl: "",
+      slug: "s",
+      sid: "session-1",
+      messages: [{ id: "u", role: "user", text: "x", ts: 1 }],
+      annotations: [a],
+    },
+    f,
+  ))
+    void _
+  assert.equal(sent.annotations[0].origin, "other/page")
+})

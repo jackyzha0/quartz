@@ -87,24 +87,40 @@ export async function* chat(
     body: JSON.stringify({
       slug: args.slug,
       sid: args.sid,
-      messages: args.messages.map((m) => ({
-        id: m.id,
-        role: m.role,
-        text: wireText(m, args.proposals),
-      })),
+      messages: args.messages
+        .filter((m) => !m.error)
+        .map((m) => ({
+          id: m.id,
+          role: m.role,
+          text: wireText(m, args.proposals),
+        })),
       annotations: args.annotations
         .filter((a) => a.messageId)
-        .map(({ id, n, quote, prefix, suffix, headingId, blockIndex, comment, messageId }) => ({
-          id,
-          n,
-          quote,
-          prefix,
-          suffix,
-          headingId,
-          blockIndex,
-          comment,
-          messageId,
-        })),
+        .map(
+          ({
+            id,
+            n,
+            quote,
+            prefix,
+            suffix,
+            headingId,
+            blockIndex,
+            origin,
+            comment,
+            messageId,
+          }) => ({
+            id,
+            n,
+            quote,
+            prefix,
+            suffix,
+            headingId,
+            blockIndex,
+            origin,
+            comment,
+            messageId,
+          }),
+        ),
     }),
   })
   if (!res.ok || !res.body) {

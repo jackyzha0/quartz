@@ -71,9 +71,12 @@
     "defaultOrder": 50,
     "defaultEnabled": false,
     "defaultOptions": {
+      "provider": "anthropic",
       "model": "claude-sonnet-5-5",
       "apiKeyEnv": "ANTHROPIC_API_KEY",
-      "maxContextTokens": 60000
+      "scope": "page",
+      "maxContextTokens": 60000,
+      "maxTokens": 4096
     },
     "components": {
       "AIChat": {
@@ -82,6 +85,45 @@
         "defaultPosition": "afterBody",
         "defaultPriority": 90
       }
+    },
+    "configSchema": {
+      "type": "object",
+      "properties": {
+        "provider": {
+          "type": "string",
+          "enum": [
+            "anthropic"
+          ],
+          "description": "AI provider (only Anthropic for now)"
+        },
+        "model": {
+          "type": "string",
+          "description": "Model that answers, e.g. claude-sonnet-5-5"
+        },
+        "apiKeyEnv": {
+          "type": "string",
+          "description": "Name of the environment variable (or .env entry) that holds the API key"
+        },
+        "scope": {
+          "type": "string",
+          "enum": [
+            "page",
+            "page+linked"
+          ],
+          "description": "What the model sees: the open page, or also titles and summaries of linked pages"
+        },
+        "maxContextTokens": {
+          "type": "integer",
+          "minimum": 2000,
+          "description": "Long pages are cut to headings and the annotated passages above this size"
+        },
+        "maxTokens": {
+          "type": "integer",
+          "minimum": 256,
+          "description": "Maximum length of one answer"
+        }
+      },
+      "additionalProperties": false
     }
   }
 }

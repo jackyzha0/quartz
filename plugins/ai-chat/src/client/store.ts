@@ -211,6 +211,27 @@ export class ChatStore {
     return message
   }
 
+  /** an error from the server or the network: kept in the chat so it can be retried */
+  addError(slug: string, text: string): ChatMessage {
+    const message: ChatMessage = {
+      id: this.genId(),
+      role: "assistant",
+      text,
+      error: true,
+      ts: this.now(),
+    }
+    this.conv(slug).messages.push(message)
+    this.commit()
+    return message
+  }
+
+  removeMessage(slug: string, id: string) {
+    const c = this.conv(slug)
+    const before = c.messages.length
+    c.messages = c.messages.filter((m) => m.id !== id)
+    if (c.messages.length !== before) this.commit()
+  }
+
   pendingProposals(slug: string): Proposal[] {
     return this.peek(slug).proposals.filter((p) => p.status === "pending")
   }

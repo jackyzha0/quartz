@@ -73,6 +73,7 @@ plugins:
       apiKeyEnv: ANTHROPIC_API_KEY # name of the variable holding the key
       maxContextTokens: 60000 # long pages are cut to headings + annotated passages
       maxTokens: 4096 # maximum length of one answer
+      scope: page # page | page+linked (also titles and summaries of linked pages)
     layout:
       position: afterBody
       priority: 90
@@ -97,9 +98,14 @@ The ⟲ button in the dialog header opens the **version history** of the page fo
 - **Download patch** saves everything changed in this session as one unified diff. Apply it from the project root with `git apply aichat-session.patch` (paths are relative to the folder where you run `quartz`).
 - The history is kept per browser tab and stored in `.quartz-cache/aichat/` (gitignored), so it survives restarting the server. It is removed after 24 hours without use. A new tab starts a new history.
 
-## Privacy
+## Privacy and security
 
-The text of the current page, the passages you select and your comments are sent to the Anthropic API. Do not use the chat on pages that must not leave your machine.
+The text of the current page, the passages you select and your comments are sent to the Anthropic API (with `scope: page+linked`, also titles and short summaries of linked pages). The chat shows this once and waits for you to accept before the first message. Do not use it on pages that must not leave your machine.
+
+- The chat only exists under `quartz build --serve`: a production build contains no chat code at all.
+- The API key stays on the server. The routes answer only to requests from the page's own origin and only for `localhost` (or your `--remoteDevHost`), so other websites and other devices on your network cannot use your key.
+- Only the open page can be read and changed, and only inside the content folder. Nothing is written without your **Apply**.
+- Answers are shown as formatted text built without HTML: markup in an answer (or in a page) is displayed, never executed.
 
 ## Developing the plugin
 
@@ -120,5 +126,7 @@ npm run check        # typecheck + tests + build + smoke test of the built bundl
 | `401` / "invalid x-api-key"                  | Not an API key (for example the Claude Code login token), or the key was revoked. Create a new one in the Console.           |
 | Billing / credit balance error               | Add credits in the Console under **Billing**.                                                                                |
 | Balloon missing                              | Run with `--serve` (a normal build never shows it) and make sure the plugin is `enabled: true`.                              |
+| "host not allowed" (403)                     | You opened the site by an IP address or another name. Use `localhost`, or start Quartz with `--remoteDevHost <name>`.        |
+| The chat will not let me type                | Accept the notice at the bottom of the dialog first.                                                                         |
 | Plugin changes have no effect                | Run `npm run build` in `plugins/ai-chat` and restart the server.                                                             |
 | "ai-chat was skipped: failed to initialise"  | The built `dist/` does not load. Run `npm run check` in `plugins/ai-chat`; its smoke test shows the error.                   |

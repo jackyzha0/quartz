@@ -4,6 +4,7 @@ import fs from "node:fs/promises"
 import path from "node:path"
 import { createTwoFilesPatch, FILE_HEADERS_ONLY } from "diff"
 import { unifiedDiff } from "./diff"
+import { linkedPages } from "./linked"
 import { lookupSetting } from "./dotenv"
 import { applyEdits, parseProposal } from "./edits"
 import { buildPrompt, parseChatRequest, parseSid, PROPOSE_EDITS_TOOL, RequestError } from "./prompt"
@@ -19,6 +20,8 @@ export type AIChatServerOptions = {
   apiKeyEnv?: string
   maxContextTokens?: number
   maxTokens?: number
+  /** `page+linked` also gives the model titles and summaries of linked pages */
+  scope?: "page" | "page+linked"
 }
 
 export const DEFAULTS = {
@@ -47,6 +50,21 @@ const sha256 = (s: string) => createHash("sha256").update(s).digest("hex")
 function json(res: ServerResponse, status: number, body: unknown) {
   res.writeHead(status, { "Content-Type": "application/json", "Cache-Control": "no-store" })
   res.end(JSON.stringify(body))
+}
+
+const LOCAL_HOSTS = new Set(["localhost", "127.0.0.1", "[::1]", "::1"])
+
+/**
+ * The dev server may only be reached by the name the author opened it with: localhost, or the
+ * `--remoteDevHost` they configured. A page that resolves its own name to 127.0.0.1 (DNS
+ * rebinding) sends its own `Host` and is refused here, and so is a request by IP from the LAN.
+ */
+export function allowedHost(req: IncomingMessage, remoteDevHost?: string): boolean {
+  const raw = req.headers.host
+  if (!raw) return false
+  const host = raw.replace(/:\d+$/, "").toLowerCase()
+  if (LOCAL_HOSTS.has(host) || host.endsWith(".localhost")) return true
+  return !!remoteDevHost && host === remoteDevHost.replace(/:\d+$/, "").toLowerCase()
 }
 
 /** Same-origin only: a page on another origin must not be able to drive the author's AI session. */
@@ -177,8 +195,12 @@ export function createRoutes(opts: AIChatServerOptions = {}, deps: Deps = {}): S
   const guard = async (
     req: IncomingMessage,
     res: ServerResponse,
+    ctx: RouteCtx,
     fn: () => Promise<void>,
   ): Promise<void> => {
+    if (!allowedHost(req, ctx.argv.remoteDevHost)) {
+      return json(res, 403, { error: "host not allowed" })
+    }
     if (!sameOrigin(req)) return json(res, 403, { error: "cross-origin request refused" })
     try {
       await fn()
@@ -194,8 +216,8 @@ export function createRoutes(opts: AIChatServerOptions = {}, deps: Deps = {}): S
     {
       method: "GET",
       path: "/__ai/status",
-      handler: (req, res) =>
-        guard(req, res, async () => {
+      handler: (req, res, ctx) =>
+        guard(req, res, ctx, async () => {
           json(res, 200, { ready: !!makeProvider(), apiKeyEnv: keyName, model })
         }),
     },
@@ -203,7 +225,7 @@ export function createRoutes(opts: AIChatServerOptions = {}, deps: Deps = {}): S
       method: "GET",
       path: "/__ai/source",
       handler: (req, res, ctx) =>
-        guard(req, res, async () => {
+        guard(req, res, ctx, async () => {
           const slug = query(req).get("slug") ?? ""
           const src = await readSource(ctx, slug)
           if (!src) return json(res, 404, { error: "unknown page" })
@@ -213,8 +235,8 @@ export function createRoutes(opts: AIChatServerOptions = {}, deps: Deps = {}): S
     {
       method: "POST",
       path: "/__ai/reset",
-      handler: (req, res) =>
-        guard(req, res, async () => {
+      handler: (req, res, ctx) =>
+        guard(req, res, ctx, async () => {
           const body = (await readBody(req)) as { slug?: unknown }
           if (typeof body?.slug !== "string") throw new RequestError("slug required")
           const set = inflight.get(body.slug)
@@ -227,7 +249,7 @@ export function createRoutes(opts: AIChatServerOptions = {}, deps: Deps = {}): S
       method: "POST",
       path: "/__ai/chat",
       handler: (req, res, ctx) =>
-        guard(req, res, async () => {
+        guard(req, res, ctx, async () => {
           if (limited(req)) return json(res, 429, { error: "too many requests" })
           const chat = parseChatRequest(await readBody(req))
           const src = await readSource(ctx, chat.slug)
@@ -252,6 +274,7 @@ export function createRoutes(opts: AIChatServerOptions = {}, deps: Deps = {}): S
             annotations: chat.annotations,
             maxContextTokens: opts.maxContextTokens ?? DEFAULTS.maxContextTokens,
             canEdit,
+            linked: opts.scope === "page+linked" ? linkedPages(ctx, chat.slug) : [],
           })
 
           const abort = new AbortController()
@@ -381,7 +404,7 @@ export function createRoutes(opts: AIChatServerOptions = {}, deps: Deps = {}): S
       method: "POST",
       path: "/__ai/apply",
       handler: (req, res, ctx) =>
-        guard(req, res, async () => {
+        guard(req, res, ctx, async () => {
           const b = (await readBody(req)) as Record<string, unknown>
           if (
             typeof b?.slug !== "string" ||
@@ -427,8 +450,8 @@ export function createRoutes(opts: AIChatServerOptions = {}, deps: Deps = {}): S
     {
       method: "POST",
       path: "/__ai/reject",
-      handler: (req, res) =>
-        guard(req, res, async () => {
+      handler: (req, res, ctx) =>
+        guard(req, res, ctx, async () => {
           const b = (await readBody(req)) as { proposalId?: unknown }
           if (typeof b?.proposalId !== "string") throw new RequestError("proposalId required")
           const p = proposals.get(b.proposalId)
@@ -441,7 +464,7 @@ export function createRoutes(opts: AIChatServerOptions = {}, deps: Deps = {}): S
       method: "GET",
       path: "/__ai/versions",
       handler: (req, res, ctx) =>
-        guard(req, res, async () => {
+        guard(req, res, ctx, async () => {
           const q = query(req)
           const sid = parseSid(q.get("sid"))
           const { file } = await currentFile(ctx, q.get("slug") ?? "", sid)
@@ -453,7 +476,7 @@ export function createRoutes(opts: AIChatServerOptions = {}, deps: Deps = {}): S
       method: "GET",
       path: "/__ai/version",
       handler: (req, res, ctx) =>
-        guard(req, res, async () => {
+        guard(req, res, ctx, async () => {
           const q = query(req)
           const sid = parseSid(q.get("sid"))
           const n = Number(q.get("n"))
@@ -476,7 +499,7 @@ export function createRoutes(opts: AIChatServerOptions = {}, deps: Deps = {}): S
       method: "POST",
       path: "/__ai/restore",
       handler: (req, res, ctx) =>
-        guard(req, res, async () => {
+        guard(req, res, ctx, async () => {
           const b = (await readBody(req)) as Record<string, unknown>
           const sid = parseSid(b?.sid)
           if (typeof b.slug !== "string" || !Number.isInteger(b.n) || (b.n as number) < 0)
@@ -506,7 +529,7 @@ export function createRoutes(opts: AIChatServerOptions = {}, deps: Deps = {}): S
       method: "GET",
       path: "/__ai/patch",
       handler: (req, res, ctx) =>
-        guard(req, res, async () => {
+        guard(req, res, ctx, async () => {
           const sid = parseSid(query(req).get("sid"))
           const root = path.resolve(ctx.argv.directory)
           let out = ""

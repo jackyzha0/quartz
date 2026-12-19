@@ -191,3 +191,20 @@ describe("ChatStore proposals", () => {
     assert.deepEqual(mk(storage).peek("p").proposals, [])
   })
 })
+
+describe("ChatStore errors", () => {
+  test("an error stays in the conversation until it is removed for a retry", () => {
+    const s = mk()
+    s.sendUser("p", "hello")
+    const err = s.addError("p", "Rate limited")
+    assert.equal(err.error, true)
+    assert.equal(s.peek("p").messages.length, 2)
+    s.removeMessage("p", err.id)
+    assert.deepEqual(
+      s.peek("p").messages.map((m) => m.role),
+      ["user"],
+    )
+    s.removeMessage("p", "unknown") // no-op
+    assert.equal(s.peek("p").messages.length, 1)
+  })
+})

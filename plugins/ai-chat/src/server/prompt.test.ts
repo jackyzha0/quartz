@@ -109,3 +109,29 @@ test("edit rules are only offered for pages with a source", () => {
   assert.match(buildPrompt({ ...args, canEdit: true }).system, /propose_edits/)
   assert.doesNotMatch(buildPrompt({ ...args, canEdit: false }).system, /propose_edits/)
 })
+
+test("a transcluded passage is marked with the page it comes from", () => {
+  const xml = renderAnnotations(
+    locateAll("only this page", [wire({ quote: "text from elsewhere", origin: "other/page" })]),
+  )
+  assert.match(xml, /located="no" origin="other\/page"/)
+  assert.equal(
+    parseChatRequest({
+      slug: "a",
+      sid: "session-abc",
+      messages: [msg("1", "user", "hi")],
+      annotations: [wire({ origin: "x/y" })],
+    }).annotations[0].origin,
+    "x/y",
+  )
+  assert.throws(
+    () =>
+      parseChatRequest({
+        slug: "a",
+        sid: "session-abc",
+        messages: [msg("1", "user", "hi")],
+        annotations: [wire({ origin: "x".repeat(501) })],
+      }),
+    RequestError,
+  )
+})

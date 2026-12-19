@@ -15,6 +15,9 @@ import {
 import type { VersionDetail } from "../../client/api"
 import { formatDelta, versionTitle } from "../../client/history"
 import { parseDiff } from "../../client/diffview"
+import { giveConsent, hasConsent } from "../../client/consent"
+import { parseMarkdown } from "../../client/markdown"
+import type { Block, Inline } from "../../client/markdown"
 import { MAX_COMMENT_CHARS } from "../../client/types"
 import type { Annotation, AnnotationInput, Proposal, VersionMeta } from "../../client/types"
 
@@ -36,7 +39,17 @@ function safeSessionStorage(): Storage | null {
   }
 }
 
+function safeLocalStorage(): Storage | null {
+  try {
+    return window.localStorage
+  } catch {
+    return null
+  }
+}
+
 const store = new ChatStore(safeSessionStorage())
+/** the user has read the notice that page text goes to the AI provider (remembered in localStorage) */
+let consented = hasConsent(safeLocalStorage())
 
 type Streaming = {
   slug: string
@@ -79,6 +92,57 @@ function h<K extends keyof HTMLElementTagNameMap>(
 }
 
 const clip = (s: string, n: number) => (s.length > n ? s.slice(0, n - 1) + "…" : s)
+
+// ---------------------------------------------------------------------------------------------
+// markdown answers: built from parsed data with textContent only, never innerHTML
+// ---------------------------------------------------------------------------------------------
+
+function inlineNodes(list: Inline[]): Node[] {
+  return list.map((n): Node => {
+    switch (n.t) {
+      case "text":
+        return document.createTextNode(n.v)
+      case "code":
+        return h("code", { text: n.v })
+      case "br":
+        return document.createElement("br")
+      case "strong":
+        return h("strong", {}, ...inlineNodes(n.c))
+      case "em":
+        return h("em", {}, ...inlineNodes(n.c))
+      case "link":
+        return h(
+          "a",
+          { href: n.href, target: "_blank", rel: "noopener noreferrer" },
+          ...inlineNodes(n.c),
+        )
+    }
+  })
+}
+
+function blockNode(b: Block): Node {
+  switch (b.t) {
+    case "p":
+      return h("p", {}, ...inlineNodes(b.c))
+    case "h":
+      return h(
+        "div",
+        { class: `aichat-md-h aichat-md-h${Math.min(b.level, 4)}` },
+        ...inlineNodes(b.c),
+      )
+    case "ul":
+    case "ol":
+      return h(b.t, {}, ...b.items.map((item) => h("li", {}, ...inlineNodes(item))))
+    case "quote":
+      return h("blockquote", {}, ...inlineNodes(b.c))
+    case "pre":
+      return h("pre", {}, h("code", { text: b.v }))
+  }
+}
+
+function renderMarkdown(into: HTMLElement, text: string) {
+  into.replaceChildren(...parseMarkdown(text).map(blockNode))
+}
 
 // ---------------------------------------------------------------------------------------------
 // rendered-text <-> offsets (annotations are stored as text quotes, never as DOM positions)
@@ -148,6 +212,9 @@ function rangeFromSpan(flat: FlatText, start: number, end: number): Range | null
 
 type SelectionInfo = { input: Omit<AnnotationInput, "comment">; rect: DOMRect }
 
+/** Quartz keeps the slug of the open page on <body> */
+const currentSlug = () => document.body.dataset.slug ?? ""
+
 function readSelection(root: HTMLElement): SelectionInfo | null {
   const sel = window.getSelection()
   if (!sel || sel.isCollapsed || sel.rangeCount !== 1) return null
@@ -190,7 +257,14 @@ function readSelection(root: HTMLElement): SelectionInfo | null {
 
   const rects = range.getClientRects()
   const rect = rects.length > 0 ? rects[rects.length - 1] : range.getBoundingClientRect()
-  return { input: { quote, prefix, suffix, headingId, blockIndex }, rect }
+  // text shown here but transcluded from another page cannot be changed from this page
+  const originSlug = anchorEl
+    ?.closest(".transclude")
+    ?.querySelector(".transclude-inner")
+    ?.getAttribute("data-slug")
+  const origin = originSlug && originSlug !== currentSlug() ? originSlug : undefined
+
+  return { input: { quote, prefix, suffix, headingId, blockIndex, origin }, rect }
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -287,6 +361,14 @@ function mount(root: HTMLElement, cfg: Config) {
     text: t.send,
   })
   const form = h("form", { class: "aichat-form" }, input, sendBtn)
+  const consentOk = h("button", { type: "button", class: "aichat-btn primary", text: t.consentOk })
+  const consentBar = h(
+    "div",
+    { class: "aichat-consent", role: "region", "aria-label": t.consentTitle, hidden: true },
+    h("strong", { text: t.consentTitle }),
+    h("p", { text: t.consentText }),
+    consentOk,
+  )
   const dialog = h(
     "section",
     { class: "aichat-dialog", role: "dialog", "aria-label": t.title, hidden: true },
@@ -304,6 +386,7 @@ function mount(root: HTMLElement, cfg: Config) {
     messages,
     confirmBar,
     chips,
+    consentBar,
     form,
     historyPanel,
   )
@@ -441,8 +524,13 @@ function mount(root: HTMLElement, cfg: Config) {
     if (anns.length > 0) {
       el.append(h("div", { class: "aichat-msg-anns" }, ...anns.map(annotationLine)))
     }
-    if (text) el.append(h("div", { class: "aichat-text", text }))
-    else if (extraClass.includes("aichat-streaming")) el.append(h("div", { class: "aichat-text" }))
+    if (role === "assistant" && !extraClass.includes("error")) {
+      const body = h("div", { class: "aichat-text aichat-md" })
+      if (text) renderMarkdown(body, text)
+      if (text || extraClass.includes("aichat-streaming")) el.append(body)
+    } else if (text) {
+      el.append(h("div", { class: "aichat-text", text }))
+    }
     return el
   }
 
@@ -813,7 +901,20 @@ function mount(root: HTMLElement, cfg: Config) {
       const anns = (m.annotationIds ?? [])
         .map((id) => c.annotations.find((a) => a.id === id))
         .filter((a): a is Annotation => !!a)
-      if (m.text || !m.proposalId) messages.append(bubble(m.role, m.text, anns))
+      if (m.text || !m.proposalId) {
+        const b = bubble(m.role, m.text, anns, m.error ? "error" : "")
+        if (m.error && m === c.messages[c.messages.length - 1]) {
+          const again = h("button", {
+            type: "button",
+            class: "aichat-btn",
+            text: t.retry,
+            disabled: !!streaming,
+          })
+          again.addEventListener("click", () => void retry())
+          b.append(h("div", { class: "aichat-error-actions" }, again))
+        }
+        messages.append(b)
+      }
       const proposal = m.proposalId ? c.proposals.find((p) => p.id === m.proposalId) : undefined
       if (proposal) messages.append(proposalCard(proposal))
     }
@@ -870,7 +971,9 @@ function mount(root: HTMLElement, cfg: Config) {
     badge.textContent = String(pending)
     newBtn.disabled = store.isEmpty(slug) && !(streaming && streaming.slug === slug)
     confirmBar.hidden = !confirming
-    sendBtn.disabled = !!streaming
+    sendBtn.disabled = !!streaming || !consented
+    input.disabled = !consented
+    consentBar.hidden = consented
     if (input.value !== conv().draft) input.value = conv().draft
     renderMessages()
     renderReview()
@@ -912,15 +1015,29 @@ function mount(root: HTMLElement, cfg: Config) {
 
   // ---- sending ----
   async function send() {
-    if (streaming) return
+    if (streaming || !consented) return
     const sent = store.sendUser(slug, input.value)
     if (!sent) return
     input.value = ""
+    await answer(sent.message.id)
+  }
+
+  /** the last answer failed: drop the error and ask again with the same conversation */
+  async function retry() {
+    if (streaming || !consented) return
+    const last = conv().messages[conv().messages.length - 1]
+    if (!last?.error) return
+    store.removeMessage(slug, last.id)
+    const user = [...conv().messages].reverse().find((m) => m.role === "user")
+    if (user) await answer(user.id)
+  }
+
+  async function answer(userMessageId: string) {
     const s: Streaming = {
       slug,
       text: "",
       abort: new AbortController(),
-      userMessageId: sent.message.id,
+      userMessageId,
     }
     streaming = s
     render()
@@ -946,11 +1063,9 @@ function mount(root: HTMLElement, cfg: Config) {
         s.proposal && { ...s.proposal, userMessageId: s.userMessageId },
       )
     } catch (e) {
+      // a partial answer is dropped: after an error the conversation must end with the user's turn
       if (!(e instanceof DOMException && e.name === "AbortError"))
-        store.addAssistant(
-          s.slug,
-          [s.text, e instanceof Error ? e.message : String(e)].filter(Boolean).join("\n\n"),
-        )
+        store.addError(s.slug, e instanceof Error ? e.message : String(e))
     } finally {
       if (streaming === s) streaming = null
       activeRender?.()
@@ -958,9 +1073,9 @@ function mount(root: HTMLElement, cfg: Config) {
   }
 
   activeStreamUpdate = () => {
-    const el = messages.querySelector(".aichat-streaming .aichat-text")
+    const el = messages.querySelector(".aichat-streaming .aichat-md")
     if (!el || !streaming) return
-    el.textContent = streaming.text
+    renderMarkdown(el as HTMLElement, streaming.text)
     messages.scrollTop = messages.scrollHeight
   }
 
@@ -1130,6 +1245,13 @@ function mount(root: HTMLElement, cfg: Config) {
       void send()
     }
   })
+  consentOk.addEventListener("click", () => {
+    giveConsent(safeLocalStorage())
+    consented = true
+    render()
+    input.focus()
+  })
+
   form.addEventListener("submit", (e) => {
     e.preventDefault()
     void send()

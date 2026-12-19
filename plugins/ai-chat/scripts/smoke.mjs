@@ -20,3 +20,14 @@ for (const p of [
   if (!paths.includes(p)) throw new Error(`missing route ${p}`)
 }
 console.log("smoke ok:", paths.join(" "))
+
+// Production builds must not bundle the chat: scripts and styles are only attached while serving.
+const comps = await import(new URL("../dist/components/index.js", import.meta.url))
+delete process.env.QUARTZ_SERVE
+const prod = comps.AIChat()
+if (prod.afterDOMLoaded || prod.css)
+  throw new Error("AIChat attaches its script/styles outside --serve")
+process.env.QUARTZ_SERVE = "1"
+const dev = comps.AIChat()
+if (!dev.afterDOMLoaded || !dev.css) throw new Error("AIChat has no script/styles under --serve")
+console.log("smoke ok: production gating")

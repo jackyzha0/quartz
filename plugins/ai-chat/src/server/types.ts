@@ -11,6 +11,8 @@ export type WireAnnotation = {
   suffix: string
   headingId?: string
   blockIndex?: number
+  /** slug of the page the selected text is transcluded from */
+  origin?: string
   comment: string
   /** the user message this annotation was sent with */
   messageId?: string
@@ -45,8 +47,17 @@ export type ServerRoute = {
 
 /** the part of `BuildCtx` the server uses */
 export type RouteCtx = {
-  argv: { directory: string }
-  contentIndex?: ReadonlyMap<string, { filePath: string; title: string }>
+  argv: { directory: string; remoteDevHost?: string }
+  contentIndex?: ReadonlyMap<string, IndexEntry>
+}
+
+/** the part of a content-index entry the server uses */
+export type IndexEntry = {
+  filePath: string
+  title: string
+  links?: string[]
+  description?: string
+  content?: string
 }
 
 export type ContentBlock =

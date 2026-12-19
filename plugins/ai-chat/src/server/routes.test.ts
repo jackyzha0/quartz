@@ -6,7 +6,7 @@ import os from "node:os"
 import path from "node:path"
 import { spawnSync } from "node:child_process"
 import type { AddressInfo } from "node:net"
-import { createRoutes } from "./routes"
+import { allowedHost, createRoutes } from "./routes"
 import { parseSse } from "./provider"
 import type { Provider, ProviderEvent, ProviderMessage, ProviderRequest, RouteCtx } from "./types"
 
@@ -560,4 +560,53 @@ test("no changes → no patch; bad session ids and pages are refused", async () 
     body: JSON.stringify({ slug: "page", messages: [{ id: "m", role: "user", text: "hi" }] }),
   })
   assert.equal(noSid.status, 400)
+})
+
+// ---- M5: host check ------------------------------------------------------------------------
+
+function rawGet(hostHeader: string, origin?: string): Promise<{ status: number; body: string }> {
+  const { port } = new URL(base)
+  return new Promise((resolve, reject) => {
+    const r = http.request(
+      {
+        host: "127.0.0.1",
+        port,
+        path: "/__ai/status",
+        method: "GET",
+        headers: { host: hostHeader, ...(origin ? { origin } : {}) },
+      },
+      (res) => {
+        let body = ""
+        res.on("data", (c) => (body += c))
+        res.on("end", () => resolve({ status: res.statusCode ?? 0, body }))
+      },
+    )
+    r.on("error", reject)
+    r.end()
+  })
+}
+
+test("a request with a foreign Host is refused, even with a matching Origin (DNS rebinding)", async () => {
+  const r = await rawGet("evil.example:8080", "http://evil.example:8080")
+  assert.equal(r.status, 403)
+  assert.match(r.body, /host not allowed/)
+})
+
+test("reaching the server by its LAN address is refused", async () => {
+  assert.equal((await rawGet("192.168.1.20:8080")).status, 403)
+})
+
+test("localhost names are accepted", async () => {
+  const port = new URL(base).port
+  assert.equal((await rawGet(`localhost:${port}`, `http://localhost:${port}`)).status, 200)
+  assert.equal((await rawGet(`docs.localhost:${port}`)).status, 200)
+})
+
+test("allowedHost honours the configured remote dev host", () => {
+  const req = (host?: string) => ({ headers: { host } }) as any
+  assert.equal(allowedHost(req("dev.example.com:8080")), false)
+  assert.equal(allowedHost(req("dev.example.com:8080"), "dev.example.com"), true)
+  assert.equal(allowedHost(req("Dev.Example.com"), "dev.example.com:9000"), true)
+  assert.equal(allowedHost(req("[::1]:8080")), true)
+  assert.equal(allowedHost(req(undefined), "dev.example.com"), false)
 })

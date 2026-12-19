@@ -50,6 +50,11 @@ export default {
       proposalGone:
         "This change is no longer available on the server (it was discarded or the server restarted).",
       diffEmpty: "(no changes)",
+      retry: "Retry",
+      consentTitle: "Before you start",
+      consentText:
+        "When you send a message, the text of this page, the passages you select and your comments are sent to the Anthropic API. Do not use the assistant on pages that must not leave your machine.",
+      consentOk: "I understand",
       history: "Version history",
       historyTitle: "Version history",
       historyLoading: "Loading…",

@@ -49,7 +49,11 @@ export default ((opts?: AIChatOptions) => {
     )
   }
 
-  AIChat.afterDOMLoaded = aiChatScript
-  AIChat.css = styles
+  // Only the dev server (`quartz build --serve`, which sets QUARTZ_SERVE) gets the script and the
+  // styles: a production build neither renders the chat nor bundles its code.
+  if (process.env.QUARTZ_SERVE === "1") {
+    AIChat.afterDOMLoaded = aiChatScript
+    AIChat.css = styles
+  }
   return AIChat
 }) satisfies QuartzComponentConstructor<AIChatOptions>

@@ -1,6 +1,6 @@
 # Spec: AI Chat assistant for Quartz (`AIChat`)
 
-Status: **M1 (UI shell), M2 (server hook + streaming chat), M3 (proposals, diffs, apply/reject) and M4 (versions, history drawer, restore, patch export) implemented in the local Quartz v5 plugin `plugins/ai-chat/`; M5 not started**
+Status: **M1–M5 implemented in the local Quartz v5 plugin `plugins/ai-chat/`** (UI shell, server hook and streaming chat, proposals/diffs/apply/reject, versions/history/restore/patch, hardening and docs). User docs: `docs/plugins/AIChat.md`, `docs/features/AI chat.md`, `plugins/ai-chat/README.md`.
 Branch: `v5`
 
 ## 1. Goal
@@ -185,7 +185,20 @@ Notes from M2:
 - Server options (`model`, `apiKeyEnv`, `maxContextTokens`, `maxTokens`) are read from the plugin entry's `options` in `quartz.config.yaml`.
 - **No API key → the plugin is not wired (decided, replaces the earlier "setup hint in the dialog").** The key is looked up (`src/server/dotenv.ts`) in the process environment, then `.env.local`, then `.env` in the project root (the working directory of `quartz`; both files are in `.gitignore`). If it is missing, the component renders `null` and the emitter's `serverRoutes` returns `[]`, so there is no balloon and no `/__ai/*` route (404); the server logs `[ai-chat] disabled: no <apiKeyEnv> found …`. The check runs at server start and at page build, so adding a key needs a restart. The 503 `no-key` answer in `/__ai/chat` remains as a defensive fallback (key removed while running); `GET /__ai/status` is currently unused by the client.
 - The key must be a real API key from the Claude Console; the Claude Code / subscription OAuth token is rejected by the API. Setup is documented in `plugins/ai-chat/README.md`.
-- Not yet: consent banner, `scope: page+linked`.
+- (Consent banner and `scope: page+linked` were done in M5.)
+
+Notes from M5:
+
+- **Not in production builds.** `handleBuild` sets `QUARTZ_SERVE=1` for `--serve` (like `QUARTZ_OFFLINE_BUILD`); the component attaches its script and styles only then, and still renders nothing without `argv.serve`. Verified with a real `quartz build`: no file of the output mentions the chat. (This closes the M1 hardening item.)
+- **Host check.** Every route refuses a `Host` that is not `localhost`, `127.0.0.1`, `[::1]`, `*.localhost` or the configured `--remoteDevHost` (403 `host not allowed`). This stops DNS rebinding (a foreign page whose name resolves to 127.0.0.1 sends its own `Host` and `Origin`, which the same-origin check alone accepted) and access by LAN IP. Together with the same-origin check, body limit, rate limit, slug lookup and the per-field limits it covers §8.
+- **Markdown answers** (§4.2): `client/markdown.ts` parses a subset (headings, paragraphs, lists, quotes, fenced code, inline code/bold/italic, `http(s)`/`mailto` links, wikilinks as their text) to plain data; the dialog builds DOM with `textContent` only. Raw HTML, `javascript:` links and the like stay literal text (unit-tested and checked in a browser with hostile input). No syntax highlighting in code blocks.
+- **Consent banner** (§8): before the first message the dialog shows what is sent to the provider and disables sending until the user presses _I understand_; remembered in `localStorage` (`quartz-aichat:consent:v1`).
+- **Errors with Retry** (§9): a failed answer stays in the conversation as an error message (never sent to the model) with a **Retry** button that asks again with the same conversation; a partial answer is dropped so the conversation always ends with the user's turn.
+- **`scope: page+linked`**: titles and 200-character summaries of up to 20 pages the page links to, then pages that link to it (`server/linked.ts`), as read-only `<linked-pages>` data after the document. Only pages in the content index, so unpublished ones never appear. (Full text of linked pages is deliberately not sent.)
+- **Transcluded text** (§9): a selection inside a `.transclude` block carries `origin` (the source page's slug, when it is not the open page); the prompt tells the model it cannot change that page and to name it.
+- **Config schema** in the manifest (`configSchema`, `additionalProperties: false`), so Quartz warns about misspelled options.
+- **Docs.** `docs/plugins/AIChat.md` and `docs/features/AI chat.md`.
+- **Not done / deliberately left:** syntax highlighting of code blocks in answers; the "rebuilding…" indicator (the page simply reloads on the existing websocket event, which was reliable in every test); `GET /__ai/status` stays as a diagnostic endpoint, the client does not use it; the transclusion `origin` and `scope: page+linked` are covered by unit tests, not exercised in a browser; real Anthropic API still untested.
 
 Notes from M4:
 
@@ -432,7 +445,7 @@ Repo uses `tsx --test` (`npm test`) with `*.test.ts` next to sources.
 2. **M2 – Server hook + read-only chat**: `serverRoutes` hook, `/__ai/source`, `/__ai/chat` streaming, Anthropic adapter, context building, annotation locating (`anchor.ts`).
 3. **M3 – Proposals & diffs**: `propose_edits` tool, server-side diff, diff UI, per-proposal apply/reject with hash checks and atomic write.
 4. **M4 – Versions**: version store, history drawer, restore, patch export, persistence in `.quartz-cache`.
-5. **M5 – Hardening & docs**: security checks, edge cases, tests, `docs/plugins/AIChat.md` + `docs/features/AI chat.md`.
+5. **M5 – Hardening & docs** (done): security checks, edge cases, tests, `docs/plugins/AIChat.md` + `docs/features/AI chat.md`.
 6. **Later (not planned)**: multi-file edits, additional providers, per-hunk apply, optional git auto-commit, one-click "rewrite this" quick actions on a selection.
 
 ## 12. Decisions
