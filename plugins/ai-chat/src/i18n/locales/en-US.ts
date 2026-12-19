@@ -1,0 +1,32 @@
+export default {
+  components: {
+    aiChat: {
+      openLabel: "Open AI assistant",
+      title: "AI assistant",
+      newConversation: "New conversation",
+      close: "Close",
+      inputPlaceholder: "Ask about this page or request a change…",
+      send: "Send",
+      emptyTitle: "Ask about this page, or select text and add a comment.",
+      suggestions: ["Summarise this page", "Fix typos and grammar", "Improve the introduction"],
+      you: "You",
+      assistant: "Assistant",
+      commentButton: "Comment",
+      commentPlaceholder: "What should change here?",
+      commentAdd: "Add",
+      commentCancel: "Cancel",
+      commentSave: "Save",
+      edit: "Edit",
+      remove: "Remove",
+      orphaned: "Passage no longer found on the page",
+      noComment: "(no comment)",
+      limitReached: "You can attach at most 10 comments to one message.",
+      quoteTooLong: "The selection is too long (max 2000 characters).",
+      confirmNew:
+        "Start a new conversation? The current answer is discarded; applied changes are kept.",
+      confirmYes: "Start new",
+      confirmNo: "Keep",
+      annotationsLabel: "Comments attached to this message",
+    },
+  },
+}

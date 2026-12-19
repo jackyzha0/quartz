@@ -1,0 +1,9 @@
+# yaml-language-server: $schema=./quartz/plugins/quartz-plugins.schema.json
+extends: default # quartz.config.default.yaml
+plugins:
+  # AI assistant (local plugin, spec/ai-chat.md). Author mode only: renders with `quartz build --serve`.
+  - source: ./plugins/ai-chat
+    enabled: true
+    layout:
+      position: afterBody
+      priority: 90
