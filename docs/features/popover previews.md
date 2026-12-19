@@ -12,6 +12,10 @@ Similar to Obsidian, [[quartz-layout-desktop.png|images referenced using wikilin
 
 Popovers are shown for internal links (`a.internal`). A link to an alias page shows the page it redirects to. To turn off the popover for a single link, add `data-no-popover="true"` to it in HTML (Quartz does this for heading anchor links).
 
+Popovers nest, as in Obsidian Publish: hovering a link inside a preview opens a preview of that page, and the first one stays open while the pointer is in either. Moving back into the first closes the second; leaving all of them closes them all.
+
+Plugins set up their content inside previews as on the page: diagrams, callouts, maps, canvases, drawings, code copy buttons, Bases views and properties work in a preview (Quartz 5.6 and the plugin versions it installs). Plugin authors: see the `"popover"` event in [[creating components#Scripts and Interactivity|Scripts and Interactivity]].
+
 With [[SPA Routing]], a page that was already fetched by [[prefetching]] or by the router is reused, so a popover doesn't download it again.
 
 ## Configuration
