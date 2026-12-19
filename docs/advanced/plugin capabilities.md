@@ -83,7 +83,9 @@ These never need a provider plugin (`coreCapabilities()` in `quartz/plugins/load
 - data: `slug`, `filePath`, `relativePath`
 - dom: `#quartz-body`, `.page`, `.center`, `article`, `.popover-hint`, `.sidebar`
 - globals: `fetchData`, `addCleanup`, `spaNavigate`, `quartzStaticUrl`, `quartzPrefetch` (the last is only set while [[prefetching]] is on)
-- events: `nav` (always), `prenav` (only with `enableSPA`)
+- events: `nav` (always), `prenav` (only with `enableSPA`), `popover` (only with `enablePopovers`)
+
+An [[cli/build#Offline sites|offline build]] has no SPA navigation, popovers or prefetching, so it provides neither `prenav`, `popover` nor `quartzPrefetch`.
 
 Note that `fetchData` is a promise for `static/contentIndex.json`, which Quartz emits by default ([[ContentIndex|built-in content index]]). Declare `files: ["static/contentIndex.json"]` if you read it. Since Quartz 5.1, `fetchData` resolves to `{}` (with a console warning) when the file is missing, instead of rejecting.
 

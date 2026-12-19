@@ -555,6 +555,8 @@ export async function loadQuartzConfig(
     nameOf: (entry) => extractPluginName(entry.source),
     manifestFor: (entry) => manifests.get(sourceKey(entry.source)) ?? getManifest(entry.source),
     configuration,
+    // set by `quartz build --offline` (cli/handlers.js) before the build loads its configuration
+    offline: process.env.QUARTZ_OFFLINE_BUILD === "1",
     builtins: builtinCapabilityPlugins(builtinPlan),
   })
   printCapabilityWarnings(capabilityReport)

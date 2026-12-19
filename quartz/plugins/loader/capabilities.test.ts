@@ -99,6 +99,51 @@ describe("checkCapabilities", () => {
     assert.match(noSpa.warnings[0], /event "prenav"/)
   })
 
+  test("core provides the popover event unless popovers are off", () => {
+    const p: CapabilityPlugin = { name: "p", capabilities: { requires: { events: ["popover"] } } }
+    assert.deepStrictEqual(checkCapabilities([p], { core: coreCapabilities() }).warnings, [])
+    const off = checkCapabilities([p], { core: coreCapabilities({ enablePopovers: false }) })
+    assert.match(off.warnings[0], /event "popover"/)
+  })
+
+  // SPA navigation, popovers and prefetching are separate settings, but their scripts depend on
+  // each other (the router and popovers take prefetched pages; prefetching without the router
+  // asks the browser instead), and an offline build turns all three off. What core reports for
+  // every combination, and the warnings a plugin needing each event or global gets:
+  describe("events and globals for every combination of SPA, popovers, prefetch and offline", () => {
+    for (const enableSPA of [true, false])
+      for (const enablePopovers of [true, false])
+        for (const prefetch of ["off", "viewport", "hover"])
+          for (const offline of [false, true]) {
+            const name = `SPA ${enableSPA ? "on" : "off"}, popovers ${enablePopovers ? "on" : "off"}, prefetch ${prefetch}${offline ? ", offline" : ""}`
+            test(name, () => {
+              const core = coreCapabilities({ enableSPA, enablePopovers, prefetch }, { offline })
+              const spa = enableSPA && !offline
+              const popovers = enablePopovers && !offline
+              const prefetching = prefetch !== "off" && !offline
+              assert.deepStrictEqual(core.events, [
+                "nav",
+                ...(spa ? ["prenav"] : []),
+                ...(popovers ? ["popover"] : []),
+              ])
+              // the no-SPA shim defines spaNavigate and addCleanup too
+              for (const global of ["fetchData", "addCleanup", "spaNavigate", "quartzStaticUrl"])
+                assert.ok(core.globals?.includes(global), global)
+              assert.strictEqual(core.globals?.includes("quartzPrefetch"), prefetching)
+              const needs = (kind: "events" | "globals", value: string): CapabilityPlugin => ({
+                name: `needs-${value}`,
+                capabilities: { requires: { [kind]: [value] } },
+              })
+              const warned = (plugin: CapabilityPlugin) =>
+                checkCapabilities([plugin], { core }).warnings.length > 0
+              assert.strictEqual(warned(needs("events", "nav")), false)
+              assert.strictEqual(warned(needs("events", "prenav")), !spa)
+              assert.strictEqual(warned(needs("events", "popover")), !popovers)
+              assert.strictEqual(warned(needs("globals", "quartzPrefetch")), !prefetching)
+            })
+          }
+  })
+
   test("a plugin can satisfy its own requirement", () => {
     const p: CapabilityPlugin = {
       name: "p",

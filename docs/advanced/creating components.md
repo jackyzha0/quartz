@@ -252,6 +252,8 @@ document.addEventListener("nav", setupMyComponent)
 document.addEventListener("render", setupMyComponent)
 ```
 
+The `"popover"` event fires when a [[popover previews|popover preview]] is added to the page, with the preview in `detail.element`. Use it to set up scripts inside previews.
+
 It is best practice to track any event handlers via `window.addCleanup` to prevent memory leaks during SPA navigation.
 
 Quartz itself never dispatches `"render"`; plugins that change the page do (e.g. encrypted pages after decryption). Since other components re-run their setup on it, make your `render` handler safe to run more than once.
