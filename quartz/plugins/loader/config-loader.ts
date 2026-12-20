@@ -1404,7 +1404,7 @@ export function buildLayoutForEntries(
 
     if (placedPlugins.has(name)) {
       diag.warn(
-        `plugin "${name}" is listed more than once in quartz.config.yaml — its component is rendered once per entry.`,
+        `plugin "${name}" is listed more than once in quartz.config.yaml: each entry renders its own instance of its component.`,
       )
     }
     placedPlugins.add(name)

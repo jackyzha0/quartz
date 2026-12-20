@@ -33,7 +33,10 @@ import type {
  *   `github:quartz-community/explorer` matches `@quartz-community/explorer`, and a fork with the
  *   same name replaces the original). Of a matched entry, `source`, `enabled` and `order`
  *   replace the base values, and `options` and `layout` merge like `configuration`. Entries
- *   that match nothing are appended, as in a full config (so they need `enabled: true`). The base list keeps its order, which only matters as the
+ *   that match nothing are appended, as in a full config (so they need `enabled: true`). A file
+ *   that lists a plugin more than once wants more than one instance of it (two Recent Notes
+ *   lists): its first entry merges into the base entry, each further one is appended as
+ *   written, as a full config keeps both. The base list keeps its order, which only matters as the
  *   tie-break between plugins with the same `order`.
  * - `extends` lists stack (see resolveExtends): every file of the graph is applied once, after
  *   its bases, so presets that share `default` each keep their own changes.
@@ -170,12 +173,15 @@ export function mergeQuartzConfigs(
   ) as QuartzPluginsJson
 
   const plugins = pluginList(base.plugins, "the base config").map((entry) => ({ ...entry }))
+  // plugins this file already listed: another entry for one of them is another instance
+  const listed = new Set<string>()
   for (const entry of pluginList(overlayPlugins, "the extending config")) {
     if (!entry || entry.source === undefined) {
       throw new ConfigExtendsError(`a plugin entry without "source" cannot be merged`)
     }
     const key = pluginMatchKey(entry.source)
-    const index = plugins.findIndex((p) => pluginMatchKey(p.source) === key)
+    const index = listed.has(key) ? -1 : plugins.findIndex((p) => pluginMatchKey(p.source) === key)
+    listed.add(key)
     if (index === -1) {
       // a new plugin, read like an entry of a full config (no `enabled` → disabled, with a warning)
       plugins.push({ ...entry } as PluginJsonEntry)
