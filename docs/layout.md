@@ -172,6 +172,58 @@ Components with equal priority keep the order in which they appear in `quartz.co
 
 Slots that a page type does not change follow the defaults.
 
+### Several instances of a component
+
+To place a component more than once, for example two [[RecentNotes|Recent Notes]] lists with different titles in different places, list its plugin once per instance, each entry with its own `options` and `layout`:
+
+```yaml title="quartz.config.yaml"
+plugins:
+  - source: "@quartz-community/recent-notes"
+    enabled: true
+    options:
+      title: Recent posts
+      limit: 3
+    layout:
+      position: left
+  - source: "@quartz-community/recent-notes"
+    enabled: true
+    options:
+      title: Recently updated
+      limit: 5
+    layout:
+      position: right
+```
+
+This works in a full config and in one that uses `extends`. The build mentions each plugin listed more than once, so an accidental duplicate doesn't go unnoticed.
+
+Options that take a function (such as Recent Notes' `filter`) can't be written in YAML, and a TS override applies to every instance of the plugin. For instances with their own functions, create them in `quartz.ts` and add them to the layout there:
+
+```ts title="quartz.ts"
+import { loadQuartzConfig, loadQuartzLayout } from "./quartz/plugins/loader/config-loader"
+import * as ExternalPlugin from "./.quartz/plugins"
+
+const recentPosts = ExternalPlugin.RecentNotes({
+  title: "Recent posts",
+  filter: (f) => f.slug?.startsWith("blog/") ?? false,
+})
+const recentProjects = ExternalPlugin.RecentNotes({
+  title: "Recent projects",
+  filter: (f) => (f.frontmatter?.tags as string[] | undefined)?.includes("project") ?? false,
+})
+
+const config = await loadQuartzConfig()
+export default config
+const base = await loadQuartzLayout()
+export const layout = await loadQuartzLayout({
+  defaults: {
+    left: [...(base.defaults.left ?? []), recentPosts],
+    right: [...(base.defaults.right ?? []), recentProjects],
+  },
+})
+```
+
+Keep the plugin disabled in `quartz.config.yaml` then, or its own entry adds another list. If `.quartz/plugins` doesn't exist yet, run `npm run install-plugins` once.
+
 ### Checking your layout
 
 Layout problems that would otherwise silently drop or misplace a component are reported as `⚠ Layout:` warnings during the build — for example an unknown `position` (with a "did you mean" hint), an unknown `display` or `condition`, a `layout` block for a plugin that provides no component, a plugin listed twice, or a `byPageType` entry that excludes a plugin that doesn't exist.
