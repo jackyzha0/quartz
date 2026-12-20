@@ -548,12 +548,16 @@ figure[data-rehype-pretty-code-figure] {
   }
 }
 
+// Code blocks and inline code read Obsidian's code variables (--code-background, --code-border-*,
+// --code-radius, --code-size), as Obsidian's reading view does, so a snippet or theme that sets
+// them restyles code here too. The fallbacks are Quartz's own look, unchanged when they are unset.
 pre {
   font-family: var(--codeFont);
   padding: 0 0.5rem;
-  border-radius: 5px;
+  border-radius: var(--code-radius, 5px);
   overflow-x: auto;
-  border: 1px solid var(--lightgray);
+  border: var(--code-border-width, 1px) solid var(--code-border-color, var(--lightgray));
+  background-color: var(--code-background, transparent);
   position: relative;
 
   &:has(> code.mermaid) {
@@ -562,8 +566,9 @@ pre {
 
   & > code {
     background: none;
+    border: none;
     padding: 0;
-    font-size: 0.85rem;
+    font-size: var(--code-size, 0.85rem);
     counter-reset: line;
     counter-increment: line 0;
     display: grid;
@@ -607,13 +612,14 @@ pre {
 }
 
 code {
-  font-size: 0.9em;
+  font-size: var(--code-size, 0.9em);
   color: var(--dark);
   font-family: var(--codeFont);
   font-variant-ligatures: none;
-  border-radius: 5px;
+  border-radius: var(--code-radius, 5px);
+  border: var(--code-border-width, 0) solid var(--code-border-color, var(--lightgray));
   padding: 0.1rem 0.2rem;
-  background: var(--lightgray);
+  background: var(--code-background, var(--lightgray));
 }
 
 // Long words break only where they would not fit, so a phone does not scroll sideways: a page
