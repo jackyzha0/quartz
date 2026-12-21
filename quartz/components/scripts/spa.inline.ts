@@ -196,7 +196,6 @@ async function _navigate(url: URL, isBack: boolean = false) {
   if (announcer.textContent !== title) {
     announcer.textContent = title
   }
-  announcer.dataset.persist = ""
   html.body.appendChild(announcer)
 
   document.querySelector(".navigation-progress")?.remove()
@@ -233,7 +232,6 @@ async function _navigate(url: URL, isBack: boolean = false) {
   renderedPath = window.location.pathname
 
   notifyNav(getFullSlug(window))
-  delete announcer.dataset.persist
 }
 
 async function navigate(url: URL, isBack: boolean = false) {
