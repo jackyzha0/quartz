@@ -41,6 +41,39 @@ function notifyNav(url: FullSlug, added: Element[] = []) {
   document.dispatchEvent(event)
 }
 
+// Animate the page swap with the View Transitions API where it is supported and motion is allowed.
+// If the navigation started from an open link preview, the popover and the destination share a
+// view-transition-name, so the browser morphs the preview into the page. Otherwise it is a plain swap.
+const PREVIEW_VT_NAME = "quartz-preview"
+type ViewTransitionDocument = Document & {
+  startViewTransition?: (cb: () => void) => {
+    updateCallbackDone: Promise<void>
+    finished: Promise<void>
+  }
+}
+async function animateSwap(url: URL, swap: () => void) {
+  const startViewTransition = (document as ViewTransitionDocument).startViewTransition
+  const reduceMotion = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches
+  if (reduceMotion || typeof startViewTransition !== "function") {
+    swap()
+    return
+  }
+  const popover = document.getElementById(`popover-${url.pathname}`)
+  popover?.style.setProperty("view-transition-name", PREVIEW_VT_NAME)
+  const transition = startViewTransition.call(document, () => {
+    swap()
+    if (popover) {
+      document
+        .querySelector<HTMLElement>("main.center")
+        ?.style.setProperty("view-transition-name", PREVIEW_VT_NAME)
+    }
+  })
+  transition.finished.finally(() => {
+    document.querySelector<HTMLElement>("main.center")?.style.removeProperty("view-transition-name")
+  })
+  await transition.updateCallbackDone
+}
+
 const cleanupFns: Set<(...args: any[]) => void> = new Set()
 window.addCleanup = (fn) => cleanupFns.add(fn)
 
@@ -189,10 +222,6 @@ async function _navigate(url: URL, isBack: boolean = false) {
   const event: CustomEventMap["prenav"] = new CustomEvent("prenav", { detail: {} })
   document.dispatchEvent(event)
 
-  // cleanup old
-  cleanupFns.forEach((fn) => fn())
-  cleanupFns.clear()
-
   const html = p.parseFromString(contents, "text/html")
   normalizeRelativeURLs(html, finalUrl)
 
@@ -208,35 +237,41 @@ async function _navigate(url: URL, isBack: boolean = false) {
   }
   html.body.appendChild(announcer)
 
-  document.querySelector(".navigation-progress")?.remove()
   const added: Element[] = []
-  morphdom(document.body, html.body, {
-    onBeforeElUpdated: (fromEl) => !isPersisted(fromEl),
-    onBeforeNodeDiscarded: (node) => !isPersisted(node),
-    onNodeAdded: (node) => {
-      if (isElement(node)) added.push(node)
-    },
-  })
+  // The swap: tear down the old page, morph in the new, scroll into place, re-run head scripts.
+  const applyContent = () => {
+    cleanupFns.forEach((fn) => fn())
+    cleanupFns.clear()
+    document.querySelector(".navigation-progress")?.remove()
+    morphdom(document.body, html.body, {
+      onBeforeElUpdated: (fromEl) => !isPersisted(fromEl),
+      onBeforeNodeDiscarded: (node) => !isPersisted(node),
+      onNodeAdded: (node) => {
+        if (isElement(node)) added.push(node)
+      },
+    })
 
-  // scroll into place and add history
-  if (isBack) {
-    restoreScroll()
-  } else if (url.hash) {
-    const el = document.getElementById(decodeURIComponent(url.hash.substring(1)))
-    el?.scrollIntoView()
-  } else {
-    window.scrollTo({ top: 0 })
+    if (isBack) {
+      restoreScroll()
+    } else if (url.hash) {
+      const el = document.getElementById(decodeURIComponent(url.hash.substring(1)))
+      el?.scrollIntoView()
+    } else {
+      window.scrollTo({ top: 0 })
+    }
+
+    // patch head, re-executing scripts
+    for (const el of Array.from(document.head.children)) {
+      if (ownHeadElements.has(el) && !el.hasAttribute("data-persist")) el.remove()
+    }
+    for (const el of Array.from(html.head.children)) {
+      if (el.hasAttribute("data-persist")) continue
+      ownHeadElements.add(el)
+      document.head.appendChild(el)
+    }
   }
 
-  // now, patch head, re-executing scripts
-  for (const el of Array.from(document.head.children)) {
-    if (ownHeadElements.has(el) && !el.hasAttribute("data-persist")) el.remove()
-  }
-  for (const el of Array.from(html.head.children)) {
-    if (el.hasAttribute("data-persist")) continue
-    ownHeadElements.add(el)
-    document.head.appendChild(el)
-  }
+  await animateSwap(url, applyContent)
 
   // delay setting the url until now
   // at this point everything is loaded so changing the url should resolve to the correct addresses
