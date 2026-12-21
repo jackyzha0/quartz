@@ -1,10 +1,11 @@
-import micromorph from "micromorph"
+import morphdom from "morphdom"
 import { FullSlug, RelativeURL, getFullSlug, normalizeRelativeURLs } from "../../util/path"
 import { fetchCanonical } from "./util"
 
-// adapted from `micromorph`
-// https://github.com/natemoo-re/micromorph
 const NODE_TYPE_ELEMENT = 1
+// morphdom ignores data-persist; honor it so DOM a script marked persist survives a swap.
+const isPersisted = (node: Node): boolean =>
+  node.nodeType === NODE_TYPE_ELEMENT && (node as Element).hasAttribute("data-persist")
 let announcer = document.createElement("route-announcer")
 const isElement = (target: EventTarget | null): target is Element =>
   (target as Node)?.nodeType === NODE_TYPE_ELEMENT
@@ -199,7 +200,10 @@ async function _navigate(url: URL, isBack: boolean = false) {
   html.body.appendChild(announcer)
 
   document.querySelector(".navigation-progress")?.remove()
-  micromorph(document.body, html.body)
+  morphdom(document.body, html.body, {
+    onBeforeElUpdated: (fromEl) => !isPersisted(fromEl),
+    onBeforeNodeDiscarded: (node) => !isPersisted(node),
+  })
 
   // scroll into place and add history
   if (isBack) {
