@@ -36,13 +36,22 @@ const getOpts = ({ target }: Event): { url: URL; scroll?: boolean } | undefined 
   return { url: new URL(href), scroll: "routerNoscroll" in a.dataset ? false : undefined }
 }
 
-function notifyNav(url: FullSlug) {
-  const event: CustomEventMap["nav"] = new CustomEvent("nav", { detail: { url } })
+function notifyNav(url: FullSlug, added: Element[] = []) {
+  const event: CustomEventMap["nav"] = new CustomEvent("nav", { detail: { url, added } })
   document.dispatchEvent(event)
 }
 
 const cleanupFns: Set<(...args: any[]) => void> = new Set()
 window.addCleanup = (fn) => cleanupFns.add(fn)
+
+window.quartzMorph = (target, source, opts) => {
+  const key = opts?.key
+  morphdom(target, source, {
+    getNodeKey: key ? (node) => (isElement(node) ? (key(node) ?? "") : "") : undefined,
+    onBeforeElUpdated: (fromEl) => !isPersisted(fromEl),
+    onBeforeNodeDiscarded: (node) => !isPersisted(node),
+  })
+}
 
 function startLoading() {
   document.querySelector(".navigation-progress")?.remove()
@@ -199,9 +208,13 @@ async function _navigate(url: URL, isBack: boolean = false) {
   html.body.appendChild(announcer)
 
   document.querySelector(".navigation-progress")?.remove()
+  const added: Element[] = []
   morphdom(document.body, html.body, {
     onBeforeElUpdated: (fromEl) => !isPersisted(fromEl),
     onBeforeNodeDiscarded: (node) => !isPersisted(node),
+    onNodeAdded: (node) => {
+      if (isElement(node)) added.push(node)
+    },
   })
 
   // scroll into place and add history
@@ -231,7 +244,7 @@ async function _navigate(url: URL, isBack: boolean = false) {
   }
   renderedPath = window.location.pathname
 
-  notifyNav(getFullSlug(window))
+  notifyNav(getFullSlug(window), added)
 }
 
 async function navigate(url: URL, isBack: boolean = false) {
