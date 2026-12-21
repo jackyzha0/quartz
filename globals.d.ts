@@ -21,10 +21,11 @@ export declare global {
     spaNavigate(url: URL, isBack: boolean = false)
     addCleanup(fn: (...args: any[]) => void)
     /**
-     * Update `target` to match `source` in place, so unchanged nodes keep their state.
+     * Update `target`'s children to match `source`'s, in place, so unchanged nodes keep their state.
+     * `target` itself and its attributes are left alone.
      *
-     * @param target - the live element to update
-     * @param source - the element it should end up matching
+     * @param target - the container whose children to update
+     * @param source - a container whose children describe the result
      * @param opts.key - a stable key per element, used to match nodes between the two (defaults to `id`)
      */
     quartzMorph(

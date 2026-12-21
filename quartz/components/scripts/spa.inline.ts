@@ -47,6 +47,7 @@ window.addCleanup = (fn) => cleanupFns.add(fn)
 window.quartzMorph = (target, source, opts) => {
   const key = opts?.key
   morphdom(target, source, {
+    childrenOnly: true,
     getNodeKey: key ? (node) => (isElement(node) ? (key(node) ?? "") : "") : undefined,
     onBeforeElUpdated: (fromEl) => !isPersisted(fromEl),
     onBeforeNodeDiscarded: (node) => !isPersisted(node),
