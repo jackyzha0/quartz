@@ -1,7 +1,7 @@
 import { computePosition, flip, inline, shift } from "@floating-ui/dom"
 import { normalizeRelativeURLs } from "../../util/path"
 import { fetchCanonical } from "./util"
-import { popoverPlacement, scrollTopFor } from "./popover-layout"
+import { popoverChain, popoverPlacement, scrollTopFor } from "./popover-layout"
 
 const p = new DOMParser()
 let activeAnchor: HTMLAnchorElement | null = null
@@ -24,8 +24,18 @@ async function mouseEnterHandler(
   }
 
   function showPopover(popoverElement: HTMLElement) {
-    clearActivePopover()
-    popoverElement.classList.add("active-popover")
+    // a link inside a preview opens a nested preview, and the one it is in stays open
+    const parent = link.closest<HTMLElement>("body > .popover")
+    if (parent && parent !== popoverElement) {
+      popoverElement.dataset.parentPopover = parent.id
+      // drawn above its parent: a reused preview may come earlier in <body>
+      if (parent.compareDocumentPosition(popoverElement) & Node.DOCUMENT_POSITION_PRECEDING) {
+        document.body.appendChild(popoverElement)
+      }
+    } else if (!parent) {
+      delete popoverElement.dataset.parentPopover
+    }
+    keepOpen(popoverElement)
     setPosition(popoverElement as HTMLElement)
 
     if (hash !== "") {
@@ -117,6 +127,8 @@ async function mouseEnterHandler(
   }
 
   document.body.appendChild(popoverElement)
+  setupPreview(popoverElement)
+  document.dispatchEvent(new CustomEvent("popover", { detail: { element: popoverElement } }))
   if (activeAnchor !== this) {
     return
   }
@@ -124,20 +136,49 @@ async function mouseEnterHandler(
   showPopover(popoverElement)
 }
 
-function clearActivePopover() {
+/**
+ * Shows `popover` and the previews it was opened from, and hides every other preview (one the
+ * pointer is still over stays visible through `.popover:hover`). `null` hides them all.
+ */
+function keepOpen(popover: HTMLElement | null) {
+  const chain = popoverChain(popover, (id) => document.getElementById(id))
+  document.querySelectorAll<HTMLElement>(".popover").forEach((element) => {
+    element.classList.toggle("active-popover", chain.includes(element))
+  })
+}
+
+/** The preview the pointer moved into, if any: it and its parents stay open. */
+function previewAt(target: EventTarget | null): HTMLElement | null {
+  return target instanceof Element ? target.closest<HTMLElement>("body > .popover") : null
+}
+
+function linkLeave(event: MouseEvent) {
   activeAnchor = null
-  const allPopoverElements = document.querySelectorAll(".popover")
-  allPopoverElements.forEach((popoverElement) => popoverElement.classList.remove("active-popover"))
+  keepOpen(previewAt(event.relatedTarget))
+}
+
+/**
+ * Hovering a link inside a preview opens that page's preview (nested popovers, as in Obsidian
+ * Publish). A preview stays in the page and is shown again from its links, so its listeners are not
+ * cleaned up on navigation; they go with the element.
+ */
+function setupPreview(popover: HTMLElement) {
+  popover.addEventListener("mouseleave", (event) => keepOpen(previewAt(event.relatedTarget)))
+  for (const link of popover.querySelectorAll<HTMLAnchorElement>("a.internal")) {
+    link.addEventListener("mouseenter", mouseEnterHandler)
+    link.addEventListener("mouseleave", linkLeave)
+  }
 }
 
 function setupPopovers() {
   const links = [...document.querySelectorAll("a.internal")] as HTMLAnchorElement[]
   for (const link of links) {
+    if (link.closest("body > .popover")) continue // set up with its preview
     link.addEventListener("mouseenter", mouseEnterHandler)
-    link.addEventListener("mouseleave", clearActivePopover)
+    link.addEventListener("mouseleave", linkLeave)
     window.addCleanup(() => {
       link.removeEventListener("mouseenter", mouseEnterHandler)
-      link.removeEventListener("mouseleave", clearActivePopover)
+      link.removeEventListener("mouseleave", linkLeave)
     })
   }
 }

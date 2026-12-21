@@ -1,5 +1,5 @@
 ---
-title: "Explorer"
+title: File Explorer
 tags:
   - component
 ---

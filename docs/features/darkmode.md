@@ -1,5 +1,5 @@
 ---
-title: "Darkmode"
+title: Dark Mode
 tags:
   - component
 ---

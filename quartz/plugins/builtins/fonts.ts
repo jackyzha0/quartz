@@ -4,8 +4,10 @@ import { createRequire } from "node:module"
 import { h } from "preact"
 import { FontsConfig, FontSpecification } from "../../cfg"
 import { BuildCtx } from "../../util/ctx"
+import { isOffline } from "../../util/offline"
 import { FilePath, FullSlug, pathToRoot } from "../../util/path"
 import { CSSResource } from "../../util/resources"
+import { fallbackFonts, withFallback } from "./fontFallbacks"
 import { QuartzEmitterPlugin } from "../types"
 
 /**
@@ -369,26 +371,69 @@ export function buildUnlayeredCSS(
   return rules.join("\n")
 }
 
+/**
+ * Metric-adjusted fallbacks (see ./fontFallbacks) for the fonts this built-in loads from Google
+ * Fonts or self-hosts: each font variable that starts with one of them gets its fallback family
+ * right after it, plus the fallback `@font-face` rules. Locally installed fonts (`fontOrigin:
+ * "local"`) don't swap in, so they get none.
+ */
+export function withFallbackFonts(
+  fonts: ResolvedFonts,
+  specs: ReturnType<typeof resolveFontSpecs>,
+  origin: FontOrigin,
+  load?: Parameters<typeof fallbackFonts>[1],
+): { fonts: ResolvedFonts; fallbackCss: string } {
+  if (origin === "local") return { fonts, fallbackCss: "" }
+  const loaded = [
+    specs.header,
+    specs.body,
+    specs.code,
+    specs.title,
+    specs.interface,
+    ...specs.headings,
+  ]
+    .filter((spec): spec is FontSpecification => spec !== undefined)
+    .map(fontName)
+  const fallbacks = fallbackFonts(loaded, load)
+  if (fallbacks.size === 0) return { fonts, fallbackCss: "" }
+  const adjusted = Object.fromEntries(
+    Object.entries(fonts).map(([role, value]) => [role, withFallback(value, fallbacks)]),
+  ) as ResolvedFonts
+  const fallbackCss = [...fallbacks.values()].map((f) => f.css).join("\n")
+  return { fonts: adjusted, fallbackCss }
+}
+
 // ---- plugin ------------------------------------------------------------------------
 
 export const Fonts: QuartzEmitterPlugin<FontsConfig> = (userOpts) => {
   const options: FontsConfig = { ...fontsDefaults, ...userOpts }
+  // an offline build (`--offline`, util/offline.ts) self-hosts what would load from Google
+  // Fonts, so the site has its fonts without a network
+  const originFor = (ctx: BuildCtx): FontOrigin => {
+    const origin = fontOriginOf(options, themeOf(ctx))
+    return origin === "googleFonts" && isOffline(ctx.argv) ? "selfHosted" : origin
+  }
   if (options.fontOrigin === undefined || options.fontOrigin === "googleFonts") validate(options)
 
   return {
     name: "Fonts",
     externalResources(ctx) {
       const typography = readConfiguredTypography(ctx)
-      const fonts = resolveFonts(options, typography)
+      const origin = originFor(ctx)
+      const { fonts, fallbackCss } = withFallbackFonts(
+        resolveFonts(options, typography),
+        resolveFontSpecs(options, typography),
+        origin,
+      )
       const themeActive = options.useThemeFonts !== false && readFontRegistry() !== undefined
       const css: CSSResource[] = [
         { content: buildLayeredCSS(fonts, options, themeActive), inline: true },
       ]
       const unlayered = buildUnlayeredCSS(fonts, options, themeActive)
       if (unlayered) css.push({ content: unlayered, inline: true })
+      if (fallbackCss) css.push({ content: fallbackCss, inline: true })
 
       let additionalHead: unknown[] = []
-      const origin = fontOriginOf(options, themeOf(ctx))
       if (origin === "googleFonts") {
         const href = googleFontHref(resolveFontSpecs(options, typography))
         additionalHead = [
@@ -413,7 +458,7 @@ export const Fonts: QuartzEmitterPlugin<FontsConfig> = (userOpts) => {
       return { css, js: [], additionalHead: additionalHead as never }
     },
     async emit(ctx) {
-      if (fontOriginOf(options, themeOf(ctx)) !== "selfHosted") return []
+      if (originFor(ctx) !== "selfHosted") return []
       const href = googleFontHref(resolveFontSpecs(options, readConfiguredTypography(ctx)))
       const res = await fetch(href)
       if (!res.ok)

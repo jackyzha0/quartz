@@ -10,6 +10,8 @@ export type JSResource = {
   | {
       src: string
       contentType: "external"
+      /** A classic script that runs after parsing, in order with the module scripts. */
+      defer?: boolean
     }
   | {
       script: string
@@ -29,7 +31,13 @@ export function JSResourceToScriptElement(resource: JSResource, preserve?: boole
 
   if (resource.contentType === "external") {
     return (
-      <script key={resource.src} src={resource.src} type={scriptType} data-persist={spaPreserve} />
+      <script
+        key={resource.src}
+        src={resource.src}
+        type={scriptType}
+        defer={resource.defer}
+        data-persist={spaPreserve}
+      />
     )
   } else {
     const content = resource.script

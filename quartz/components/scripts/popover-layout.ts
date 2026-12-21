@@ -35,3 +35,29 @@ export function scrollTopFor(inner: Box & { scrollTop: number }, target: Box, bu
     buffer
   )
 }
+
+interface ChainLink {
+  id: string
+  dataset: { parentPopover?: string }
+}
+
+/**
+ * A popover and the popovers it was opened from (a preview opened by a link inside another
+ * preview), innermost first. They stay open together: the pointer moves from a link in one into
+ * the next, and leaving them all closes them all. `byId` finds a popover; a chain that loops back
+ * (alpha → beta → alpha reuses alpha's preview) stops at the first repeat.
+ */
+export function popoverChain<T extends ChainLink>(
+  popover: T | null,
+  byId: (id: string) => T | null,
+): T[] {
+  const chain: T[] = []
+  const seen = new Set<string>()
+  for (let current = popover; current && !seen.has(current.id);) {
+    seen.add(current.id)
+    chain.push(current)
+    const parent = current.dataset.parentPopover
+    current = parent ? byId(parent) : null
+  }
+  return chain
+}

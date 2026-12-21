@@ -359,7 +359,11 @@ describe("analytics scripts", () => {
       { provider: "posthog", apiKey: "k", host: "https://h", apiHost: "https://api.h" },
       "https://api.h/static/array.js",
     ],
-    [{ provider: "tinylytics", siteId: "t 1" }, "https://tinylytics.app/embed/t%201.js?spa"],
+    [
+      { provider: "tinylytics", siteId: "t 1" },
+      "https://tinylytics.app/js/script.js",
+      { "data-site": "t 1" },
+    ],
     [{ provider: "cabin" }, "https://scripts.withcabin.com/hello.js"],
     [{ provider: "cabin", host: "https://c.example" }, "https://c.example/hello.js"],
     [{ provider: "clarity", projectId: "c1" }, "https://www.clarity.ms/tag/c1"],
@@ -408,6 +412,17 @@ describe("analytics scripts", () => {
         capture_pageview: false,
       },
     )
+  })
+
+  test("matomo counts each page once, the first one included", async () => {
+    const { context } = await loadedScripts({ provider: "matomo", host: "m.example", siteId: "3" })
+    const pageViews = () =>
+      (context._paq as unknown[][]).filter(([command]) => command === "trackPageView").length
+    // the router's nav for the page that just loaded
+    context.document.dispatchEvent(new Event("nav"))
+    assert.equal(pageViews(), 1)
+    context.document.dispatchEvent(new Event("nav"))
+    assert.equal(pageViews(), 2)
   })
 
   test("vercel's queue stub is defined in the prescript, before any script runs", async () => {

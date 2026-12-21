@@ -28,6 +28,53 @@ npx quartz plugin install --latest
 
 See the [[upgrade|CLI reference for upgrade]] for more details on available flags.
 
+## Upgrading from 5.5 to 5.6
+
+```bash
+npx quartz upgrade
+npx quartz plugin install --latest
+```
+
+### Changes you may notice
+
+- **Folder and tag pages show the table of contents of their index note** (`content/<folder>/index.md`, `content/tags/<tag>/index.md`). The default layout used to clear the whole right sidebar on these pages (`positions: { right: [] }`), which took the [[TableOfContents|table of contents]] with it; it now leaves out only the graph and backlinks. A generated folder or tag page (without an index note) has no headings, so its right sidebar stays empty. On tag pages this also needs the latest [[TagPage]] (`npx quartz plugin install --latest`), which passes the index note's table of contents to the page. Any other component you placed in the right sidebar now appears on these pages too.
+
+  A configuration with `extends: default` and no `folder` or `tag` entry under `layout.byPageType` gets this with the upgrade. A configuration created with `npx quartz create` (or one that lists these page types itself) keeps the old layout until you edit it: under `layout.byPageType`, replace
+
+  ```yaml
+  folder:
+    exclude:
+      - reader-mode
+    positions:
+      right: []
+  ```
+
+  with
+
+  ```yaml
+  folder:
+    exclude:
+      - reader-mode
+      - graph
+      - backlinks
+  ```
+
+  and do the same for `tag`. See [[layout#Per-page-type overrides|Layout]].
+
+- **Code looks like it does in Obsidian.** [[SyntaxHighlighting]] 2.0 highlights with Opal, with Obsidian's code colours, instead of Shiki's GitHub themes. To keep Shiki, set `engine: shiki` in the plugin's options (`theme` and `keepBackground` work as before).
+- **Syntax highlighting runs at order 60** in the default configuration and the templates (was 20), which saves about 12% CPU on code-heavy sites. A configuration that lists `order: 20` for `@quartz-community/syntax-highlighting` keeps building as before; change it to `60` for the speedup.
+- **Layout breakpoints are exclusive**: mobile is up to 800px, tablet from 801px to 1200px, and desktop from 1201px. At exactly 800 or 1200 pixels wide, the page no longer mixes two layouts.
+- **Pages are rendered in worker threads** on sites with about 300 pages or more. Builds use more threads than before, up to 8 without `--concurrency`; use `--concurrency` to limit them (see [[cli/build#Performance Tuning|Performance tuning]]).
+- **Icons** of [[Darkmode]], [[ReaderMode]] and [[Graph]] come from one shared file, `static/icons-<hash>.svg`, which pages preload. CSS that styles the icons' `<svg>` keeps working; CSS that selects elements inside an icon (`.darkmode svg path`) no longer matches.
+
+### New
+
+- `npx quartz build --offline`: a site that works opened from disk, without a server or a network. See [[cli/build#Offline sites|Offline sites]].
+- `NODE_DISABLE_COMPILE_CACHE=1` turns off Node's compile cache, and `NODE_COMPILE_CACHE` chooses where it is kept; `UV_THREADPOOL_SIZE` sets the threads for social images.
+- For plugin authors: `Component.icons` and `data-icon` ([[creating components#Icons|Icons]]), `window.quartzOffline` ([[creating components#Offline builds|Offline builds]]), and `PageFrame.slots` for the layout report.
+
+See [[whats-new#New in 5.6|What's new in 5.6]].
+
 ## Upgrading from 5.4 to 5.5
 
 ```bash

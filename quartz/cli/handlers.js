@@ -18,6 +18,8 @@ import { Mutex } from "async-mutex"
 import { CreateArgv } from "./args.js"
 import { describeQuartzCheckout } from "./compat.js"
 import { git } from "./subprocess.js"
+import { prestartWorkerPool } from "./build-threads.js"
+import { availableParallelism } from "os"
 import { globby } from "globby"
 import {
   exitIfCancel,
@@ -331,6 +333,16 @@ export async function handleBuild(argv) {
     process.exit(1)
   }
 
+  if (argv.offline && argv.serve) {
+    console.error(
+      "--offline builds a site to open from disk, and --serve serves one over HTTP: use one of them",
+    )
+    process.exit(1)
+  }
+  // the configuration loads with the build, before it sees argv: the capability check reads this
+  // (offline builds have no SPA navigation, popovers or prefetching)
+  if (argv.offline) process.env.QUARTZ_OFFLINE_BUILD = "1"
+
   if (argv.serve) {
     argv.watch = true
   }
@@ -435,6 +447,12 @@ export async function handleBuild(argv) {
       await cleanupBuild()
     }
 
+    // the first build's worker threads start loading the config and plugins now, alongside the
+    // main thread (the build claims them; on failure it starts its own)
+    const prestart = cleanupBuild
+      ? undefined
+      : prestartWorkerPool(argv.directory, argv.concurrency, availableParallelism()).catch(() => {})
+
     const result = await ctx.rebuild().catch((err) => {
       console.error(
         `${styleText("red", "Failed to build Quartz.")} Check for syntax errors in your configuration or plugins.`,
@@ -462,6 +480,7 @@ export async function handleBuild(argv) {
     const { default: buildQuartz } = await import(`../../${cacheFile}?update=${randomUUID()}`)
     // ^ this import is relative, so base "cacheFile" path can't be used
 
+    await prestart
     cleanupBuild = await buildQuartz(argv, buildMutex, clientRefresh)
     clientRefresh()
   }

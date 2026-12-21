@@ -1,3 +1,4 @@
+import { isOffline, OFFLINE_CONTENT_INDEX_GLOBAL } from "../../util/offline"
 import path from "node:path"
 import fs from "node:fs/promises"
 import { Root } from "hast"
@@ -328,14 +329,13 @@ export const ContentIndex: QuartzEmitterPlugin<ContentIndexConfig> = (userOpts) 
         ),
       )
     }
-    outputs.push(
-      await write(
-        ctx,
-        joinSegments("static", "contentIndex"),
-        ".json",
-        serializeContentIndex(index),
-      ),
-    )
+    const serialized = serializeContentIndex(index)
+    outputs.push(await write(ctx, joinSegments("static", "contentIndex"), ".json", serialized))
+    if (isOffline(ctx.argv)) {
+      // offline builds load it with a <script> (util/offline.ts)
+      const script = `window.${OFFLINE_CONTENT_INDEX_GLOBAL} = ${serialized};\n`
+      outputs.push(await write(ctx, joinSegments("static", "contentIndex"), ".js", script))
+    }
     return outputs
   }
 

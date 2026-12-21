@@ -69,8 +69,7 @@ plugins:
 layout:
   byPageType:
     folder:
-      positions:
-        right: null
+      exclude: null
 `,
     )
     const cfg = await loadQuartzConfig()
@@ -84,12 +83,13 @@ layout:
       "Frontmatter",
       "NoteProperties",
       "CreatedModifiedDate",
-      "SyntaxHighlighting",
       "GitHubFlavoredMarkdown",
       "ObsidianFlavoredMarkdown",
       "UnlistedPages",
       "TableOfContents",
       "BasesTransformer",
+      // order 60 in the base: before Description at the same order here (base list order)
+      "SyntaxHighlighting",
       "Description",
       "Links",
       "ShortPermalinks",
@@ -121,9 +121,23 @@ layout:
       "Backlinks",
     ])
     assert.ok(!componentNames(layout.defaults.left).includes("ExplorerComponent"))
-    // `right: null` removed the base's `right: []` for folder pages
-    assert.deepEqual(Object.keys(layout.byPageType?.folder ?? {}), ["left"])
+    // `exclude: null` removed the base's exclude list for folder pages
+    assert.deepEqual(Object.keys(layout.byPageType?.folder ?? {}), [])
     assert.deepEqual(Object.keys(layout.byPageType?.tag ?? {}).sort(), ["left", "right"])
+  })
+
+  test("folder and tag pages keep the table of contents of their index note", async () => {
+    // quartz-community/table-of-contents#20: `folder/index.md` is rendered as a folder page,
+    // whose right sidebar used to be cleared, so its headings got no table of contents
+    useConfig("toc-folder.yaml", "extends: default\n")
+    const layout = await loadQuartzLayout()
+    for (const pageType of ["folder", "tag"]) {
+      assert.deepEqual(componentNames(layout.byPageType?.[pageType]?.right), ["TableOfContents"])
+      assert.ok(
+        !componentNames(layout.byPageType?.[pageType]?.left).includes("ReaderMode"),
+        `${pageType}: reader mode stays excluded`,
+      )
+    }
   })
 
   test("after: on a built-in is checked against the order kept from the base", async () => {

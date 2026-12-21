@@ -1,7 +1,8 @@
 import test, { describe, afterEach } from "node:test"
 import assert from "node:assert"
 import { buildLayoutForEntries, buildQuartzLayout } from "./config-loader"
-import { LayoutDiagnostics, formatLayoutReport, suggest } from "./layoutReport"
+import { LayoutDiagnostics, formatLayoutReport, frameSlotNotes, suggest } from "./layoutReport"
+import { frameRegistry } from "../../components/frames"
 import { componentRegistry, ComponentManifest } from "../../components/registry"
 import { resolveLayout } from "../pageTypes/dispatcher"
 import type { QuartzComponent } from "../../components/types"
@@ -351,6 +352,77 @@ describe("formatLayoutReport", () => {
     assert.match(text, /cleared: right/)
     assert.match(text, /no enabled page type uses layout key "canvs"/)
     assert.match(text, /warnings:/)
+  })
+})
+
+describe("frame slots in the layout report", () => {
+  const placed = (slot: string, plugin: string) =>
+    ({ slot, plugin, priority: 10, origin: "config" }) as never
+  const frame = (name: string, slots?: string[]) =>
+    ({ name, render: () => null, ...(slots ? { slots } : {}) }) as never
+
+  test("a built-in frame: the slots it doesn't render, and what is placed there", () => {
+    assert.deepStrictEqual(
+      frameSlotNotes("minimal", [placed("right", "graph"), placed("footer", "footer")]),
+      [
+        'note: the "minimal" frame does not render: header, beforeBody, afterBody, left, right',
+        "not shown on these pages: right: graph",
+      ],
+    )
+    assert.deepStrictEqual(frameSlotNotes("default", [placed("right", "graph")]), [])
+  })
+
+  test("a plugin frame that declares its slots", () => {
+    frameRegistry.register("test-fullscreen", frame("test-fullscreen", ["left"]), "test")
+    const notes = frameSlotNotes("test-fullscreen", [
+      placed("left", "explorer"),
+      placed("right", "graph"),
+      placed("right", "backlinks"),
+      placed("beforeBody", "article-title"),
+    ])
+    assert.deepStrictEqual(notes, [
+      'note: the "test-fullscreen" frame does not render: header, beforeBody, afterBody, right, footer',
+      "not shown on these pages: beforeBody: article-title; right: graph, backlinks",
+    ])
+  })
+
+  test("a plugin frame that doesn't declare its slots, and an unknown frame", () => {
+    frameRegistry.register("test-undeclared", frame("test-undeclared"), "test")
+    assert.deepStrictEqual(frameSlotNotes("test-undeclared", [placed("right", "graph")]), [
+      'note: the "test-undeclared" frame doesn\'t declare which slots it renders (PageFrame.slots)',
+    ])
+    assert.deepStrictEqual(frameSlotNotes("test-missing", []), [
+      '! no frame "test-missing" is registered: the default frame is used',
+    ])
+  })
+
+  test("the report uses the page type's own layout for what it doesn't show", () => {
+    register("explorer")
+    register("graph")
+    frameRegistry.register("test-report", frame("test-report", ["left"]), "test")
+    const { report } = buildQuartzLayout(
+      config(
+        [
+          entry("explorer", { position: "left", priority: 50 }),
+          entry("graph", { position: "right", priority: 10 }),
+        ],
+        { byPageType: { board: { exclude: ["graph"] } } },
+      ),
+      head,
+    )
+    const text = formatLayoutReport(report, [
+      { name: "ContentPage", layout: "content", frame: "test-report" },
+      { name: "BoardPage", layout: "board", frame: "test-report" },
+    ])
+    assert.match(
+      text,
+      /content \(ContentPage\)[^\n]*\n[^\n]*does not render[^\n]*\n\s+not shown on these pages: right: graph/,
+    )
+    // excluded on this page type: nothing placed in the slots the frame leaves out
+    assert.doesNotMatch(
+      text,
+      /board \(BoardPage\)[^\n]*\n[^\n]*does not render[^\n]*\n\s+not shown/,
+    )
   })
 })
 

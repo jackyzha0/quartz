@@ -10,6 +10,7 @@ import { PageFrame, PageFrameProps } from "./types"
  */
 export const MinimalFrame: PageFrame = {
   name: "minimal",
+  slots: ["footer"],
   render({ componentData, pageBody: Content, footer }: PageFrameProps) {
     return (
       <>
