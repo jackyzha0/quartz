@@ -59,7 +59,9 @@ plugins:
   - source: "@quartz-community/syntax-highlighting"
     enabled: true
     options:
-      engine: opal
+      theme:
+        light: github-light
+        dark: github-dark
     order: 60
   - source: "@quartz-community/github-flavored-markdown"
     enabled: true

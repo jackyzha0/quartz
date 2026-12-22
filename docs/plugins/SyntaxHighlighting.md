@@ -16,15 +16,14 @@ This plugin is used to add syntax highlighting to code blocks in Quartz. See [[s
 
 This plugin accepts the following configuration options:
 
-- `engine`: how code is highlighted. `opal` (default) highlights it the way Obsidian does, with [Opal](https://github.com/quartz-community/opal): Obsidian's tokens and its code colours, the `--code-*` variables (`--code-keyword`, `--code-string`, …), which an Obsidian theme sets as it does in Obsidian. `shiki` highlights with [Shiki](https://shiki.style/) and the `theme` below, like a code editor.
-- `theme` (Shiki only): a separate id of one of the [themes bundled with Shiki](https://shiki.style/themes). One for light mode and one for dark mode. Defaults to `theme: { light: "github-light", dark: "github-dark" }`.
-- `keepBackground` (Shiki only): If set to `true`, the background of the Shiki theme will be used. With `false` (default) the Quartz theme color for background will be used instead.
+- `theme`: the themes for light and dark mode, each the id of one of the [themes bundled with Shiki](https://shiki.style/themes) or a VS Code / Shiki theme's JSON. Defaults to `theme: { light: "github-light", dark: "github-dark" }`. A single theme is used in both modes (as `{ light: theme, dark: theme }`, so an Obsidian theme's code colours apply to it too).
+- `keepBackground`: If set to `true`, the background of the theme will be used. With `false` (default) the Quartz theme color for background will be used instead.
 - `clipboard`: Whether to add a copy-to-clipboard button to code blocks. Defaults to `true`.
-- `tokenClassification`: Whether to add a `data-token-type` attribute to each highlighted token (`keyword`, `string`, `comment`, `function`, `property`, …), named after Obsidian's code colours, so themes and custom CSS can restyle tokens by kind, e.g. `span[data-token-type="keyword"]`. Defaults to `true`.
+- `tokenClassification`: Whether to add a `data-token-type` attribute to each highlighted token (`keyword`, `string`, `comment`, `function`, `property`, …), named after Obsidian's code colours, and colour tokens with those colours (the `--code-*` variables) where they are set. Themes and custom CSS can also restyle tokens by kind, e.g. `span[data-token-type="keyword"]`. Defaults to `true`.
 
-Titles, line numbers and highlighted lines and words come from [rehype-pretty-code](https://rehype-pretty.pages.dev/) with either engine, so its other options (such as `defaultLang`) can be passed too.
+Code is highlighted with [Fire Opal](https://github.com/quartz-community/fire-opal), which runs Shiki's grammars and gives the colours Shiki gives. Titles, line numbers and highlighted lines and words come from [rehype-pretty-code](https://rehype-pretty.pages.dev/), so its other options (such as `defaultLang`) can be passed too, except `transformers`: Shiki transformers, which Fire Opal doesn't run, are ignored with a warning.
 
-To change the colours with Opal, set the `--code-*` variables in your custom styles. With Shiki, you can further override the colours in the `quartz/styles/syntax.scss` file.
+Each token has the theme's colours for light and dark mode. Where Obsidian's `--code-*` variables (`--code-keyword`, `--code-string`, …) are set, by an Obsidian theme ([Quartz Themes](https://github.com/quartz-community/quartz-themes-core)) or your custom styles, they colour the tokens instead, as in Obsidian. You can further override the colours in the `quartz/styles/syntax.scss` file.
 
 ### Default options
 
@@ -32,21 +31,9 @@ To change the colours with Opal, set the `--code-*` variables in your custom sty
 - source: "@quartz-community/syntax-highlighting"
   enabled: true
   options:
-    engine: opal
-  order: 60
-```
-
-To highlight with Shiki instead:
-
-```yaml title="quartz.config.yaml"
-- source: "@quartz-community/syntax-highlighting"
-  enabled: true
-  options:
-    engine: shiki
     theme:
       light: github-light
       dark: github-dark
-    keepBackground: false
   order: 60
 ```
 
