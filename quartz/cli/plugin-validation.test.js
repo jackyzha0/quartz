@@ -170,6 +170,21 @@ describe("validatePluginOptions", () => {
     assert.strictEqual(validatePluginOptions({ linkToMore: 3 }, manifest)[0]?.severity, "warning")
   })
 
+  test("accepts any of a schema's listed types", () => {
+    const manifest = {
+      defaultOptions: { theme: { light: "github-light", dark: "github-dark" } },
+      optionSchema: { theme: { type: ["object", "string"] } },
+    }
+    assert.deepStrictEqual(validatePluginOptions({ theme: "nord" }, manifest), [])
+    assert.deepStrictEqual(
+      validatePluginOptions({ theme: { light: "a", dark: "b" } }, manifest),
+      [],
+    )
+    const [issue] = validatePluginOptions({ theme: 3 }, manifest)
+    assert.strictEqual(issue?.severity, "warning")
+    assert.match(issue.message, /should be an object or a string/)
+  })
+
   test("reads optionSchema as the same schema", () => {
     const issues = validatePluginOptions(
       { mode: "drak" },
