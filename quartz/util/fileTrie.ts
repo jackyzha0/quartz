@@ -28,7 +28,7 @@ export class FileTrieNode<T extends FileTrieData = ContentDetails> {
   }
 
   get displayName(): string {
-    const nonIndexTitle = this.data?.title === "index" ? undefined : this.data?.title
+    const nonIndexTitle = /^_?index$/i.test(this.data?.title ?? "") ? undefined : this.data?.title
     return (
       this.displayNameOverride ?? nonIndexTitle ?? this.fileSegmentHint ?? this.slugSegment ?? ""
     )
