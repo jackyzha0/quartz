@@ -85,7 +85,7 @@
     "@quartz-community/tag-list": "^1.0.3",
     "@quartz-community/tag-page": "^1.1.1",
     "@quartz-community/unlisted-pages": "^1.2.0",
-    "@quartz-themes/core": "^3.2.1",
+    "@quartz-themes/core": "^3.4.0",
     "ansi-truncate": "^1.4.0",
     "async-mutex": "^0.5.0",
     "chokidar": "^6.0.1",
