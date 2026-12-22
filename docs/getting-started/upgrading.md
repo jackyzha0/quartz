@@ -65,6 +65,7 @@ npx quartz plugin install --latest
 - **Syntax highlighting runs at order 60** in the default configuration and the templates (was 20), which saves about 12% CPU on code-heavy sites. A configuration that lists `order: 20` for `@quartz-community/syntax-highlighting` keeps building as before; change it to `60` for the speedup.
 - **Layout breakpoints are exclusive**: mobile is up to 800px, tablet from 801px to 1200px, and desktop from 1201px. At exactly 800 or 1200 pixels wide, the page no longer mixes two layouts.
 - **Pages are rendered in worker threads** on sites with about 300 pages or more. Builds use more threads than before, up to 8 without `--concurrency`; use `--concurrency` to limit them (see [[cli/build#Performance Tuning|Performance tuning]]).
+- **A plugin listed more than once with `extends`** gets one instance per entry, as in a full configuration (see [[layout#Several instances of a component|Several instances of a component]]). Before, the entries were merged into one and only the last one showed; if you relied on that, keep one entry. The build mentions each plugin listed more than once.
 - **Icons** of [[Darkmode]], [[ReaderMode]] and [[Graph]] come from one shared file, `static/icons-<hash>.svg`, which pages preload. CSS that styles the icons' `<svg>` keeps working; CSS that selects elements inside an icon (`.darkmode svg path`) no longer matches.
 
 ### New
