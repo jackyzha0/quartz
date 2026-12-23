@@ -35,6 +35,14 @@ describe("FileTrie", () => {
       assert.strictEqual(trie.children[0].displayName, "Test Title")
     })
 
+    test("should fall back to the folder name for index-style page titles", () => {
+      for (const title of ["index", "Index", "_INDEX", "INDEX"]) {
+        const root = new FileTrieNode<TestData>([])
+        root.add({ title, slug: "folder/index", filePath: "folder/index.md" })
+        assert.strictEqual(root.children[0].displayName, "folder", `title ${title}`)
+      }
+    })
+
     test("should be able to set displayName", () => {
       const data = {
         title: "Test Title",
