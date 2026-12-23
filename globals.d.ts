@@ -21,6 +21,19 @@ export declare global {
     spaNavigate(url: URL, isBack: boolean = false)
     addCleanup(fn: (...args: any[]) => void)
     /**
+     * Update `target`'s children to match `source`'s, in place, so unchanged nodes keep their state.
+     * `target` itself and its attributes are left alone.
+     *
+     * @param target - the container whose children to update
+     * @param source - a container whose children describe the result
+     * @param opts.key - a stable key per element, used to match nodes between the two (defaults to `id`)
+     */
+    quartzMorph(
+      target: Element,
+      source: Element,
+      opts?: { key?: (el: Element) => string | undefined },
+    ): void
+    /**
      * Set when prefetching is on: the page at `url` from the prefetch cache, or fetched now and
      * kept (undefined if it could not be fetched).
      */
