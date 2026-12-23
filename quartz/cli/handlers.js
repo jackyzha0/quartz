@@ -628,16 +628,19 @@ export async function handleBuild(argv) {
   }
 
   if (argv.watch) {
-    const paths = await globby([
-      "**/*.ts",
-      "quartz/cli/*.js",
-      "quartz/static/**/*",
-      "**/*.tsx",
-      "**/*.scss",
-      "package.json",
-      "quartz.config.yaml",
-      "quartz.config.default.yaml",
-    ])
+    const paths = await globby(
+      [
+        "**/*.ts",
+        "quartz/cli/*.js",
+        "quartz/static/**/*",
+        "**/*.tsx",
+        "**/*.scss",
+        "package.json",
+        "quartz.config.yaml",
+        "quartz.config.default.yaml",
+      ],
+      { ignore: ["**/node_modules/**"] },
+    )
     const extraWatch = process.env.QUARTZ_CONFIG_PATH ? [process.env.QUARTZ_CONFIG_PATH] : []
     // local files the config extends (and the files they extend); looked up again after each
     // change, so a newly added base is watched too
