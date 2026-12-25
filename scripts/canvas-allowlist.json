@@ -1,0 +1,25 @@
+{
+  "version": 1,
+  "description": "Explicitly audited, 100% personal non-company Canvas files approved for publication to garden.oldwinter.top. Any .canvas file not listed here fails the build.",
+  "canvases": [
+    "Atlas/Canvas/AGI_Evolution_Architecture.canvas",
+    "Atlas/Canvas/AI_Agent_Tech_Ecosystem.canvas",
+    "Atlas/Canvas/AI_Agents_Roadmap.canvas",
+    "Atlas/Canvas/LLM 构建与强化学习 (Karpathy 教程).canvas",
+    "Atlas/Canvas/Obsidian vs Notion KM Comparison.canvas",
+    "Atlas/Canvas/cursor-prompts-拆解.canvas",
+    "Atlas/Canvas/k8s kubectl命令触发逻辑.canvas",
+    "Atlas/Canvas/mcp 以及各种工具调用的核心流程是一样的.canvas",
+    "Atlas/Canvas/减脂塑型金字塔.canvas",
+    "Atlas/Canvas/快捷键键盘布局/windows alt快捷键.canvas",
+    "Atlas/Canvas/快捷键键盘布局/硬盘快捷键映射图 - cmd + shift - macOS.canvas",
+    "Atlas/Canvas/甄嬛传人物关系与时间线.canvas",
+    "Atlas/Canvas/第二大脑操作系统.canvas",
+    "Atlas/Draws/Canvas/Elasticsearch-从入门到精通.canvas",
+    "Sources/AI/三体全书核心人物与事件.canvas",
+    "Sources/AI/权力的游戏-人物关系图和事件时间线.canvas",
+    "Spaces/1-Project/搞透 AI Agent 开发/LLM Knowledge Bases - 方法论与落地.canvas",
+    "Spaces/1-Project/搞透 AI Agent 开发/browser-agent-tools-architecture-comparison.canvas",
+    "Spaces/3-Resource/电视剧笔记/《知否知否应是绿肥红瘦》人物关系与时间线.canvas"
+  ]
+}

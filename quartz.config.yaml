@@ -22,7 +22,11 @@ configuration:
     - "**/*拓扑灵犀*/**"
     - "**/*AI-Agent公司*"
     - "**/*AI-Agent公司*/**"
-    - "**/*.[cC][aA][nN][vV][aA][sS]"
+    - "**/*ingtube*"
+    - "**/*ingtube*/**"
+    - "**/*映兔*"
+    - "**/*映兔*/**"
+    - "**/*密码管理*"
     - "**/*.excalidraw.md"
   theme:
     fontOrigin: googleFonts
@@ -242,7 +246,7 @@ plugins:
       showSpines: true
       animateTransitions: true
   - source: "@quartz-community/canvas-page"
-    enabled: false
+    enabled: true
     order: 50
     options: {}
   - source: "@quartz-community/bases-page"

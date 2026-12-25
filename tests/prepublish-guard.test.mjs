@@ -5,7 +5,12 @@ import { tmpdir } from "node:os"
 import { dirname, join } from "node:path"
 import test from "node:test"
 import { fileURLToPath } from "node:url"
-import { checkIndex, checkOutput, checkSource } from "../scripts/prepublish-guard.mjs"
+import {
+  checkIndex,
+  checkOutput,
+  checkSource,
+  loadCanvasAllowlist,
+} from "../scripts/prepublish-guard.mjs"
 import { checkLinks, externalLinks, publicAddress } from "../scripts/check-external-links.mjs"
 
 function fixture(t) {
@@ -147,4 +152,164 @@ test("deduplicate rendered links and fail on confirmed 404 or 410, tracking othe
     "::1",
   ])
     assert.equal(publicAddress(address), false)
+})
+
+test("allowlisted clean personal canvas passes source, index, output, and CLI checks", (t) => {
+  const { root, source, output, put } = fixture(t)
+  const allowlistPath = join(root, "canvas-allowlist.json")
+  const canvasPath = "Atlas/Canvas/Personal Map.canvas"
+  const canvasSlug = "atlas/canvas/personal-map.canvas"
+
+  put("canvas-allowlist.json", JSON.stringify({ version: 1, canvases: [canvasPath] }, null, 2))
+  put("content/Notes/public-topic.md", "---\npublish: true\n---\nPublic topic note")
+  put(
+    "content/" + canvasPath,
+    JSON.stringify({
+      nodes: [
+        { id: "n1", type: "text", text: "# Personal Knowledge Map\nClean visual note" },
+        { id: "n2", type: "group", label: "Core Ideas" },
+        { id: "n3", type: "link", url: "https://example.org/guide" },
+        { id: "n4", type: "file", file: "Notes/public-topic.md" },
+      ],
+      edges: [{ id: "e1", fromNode: "n1", toNode: "n4", label: "references" }],
+    }),
+  )
+  put(
+    `public/${canvasSlug}.html`,
+    `<article class="canvas-page"><a href="./personal-map.canvas">Map</a></article>`,
+  )
+  put("public/atlas/canvas/index.html", `<a href="./personal-map.canvas">Personal Map</a>`)
+  put(
+    "public/sitemap.xml",
+    `<urlset><url><loc>https://garden.oldwinter.top/${canvasSlug}</loc></url></urlset>`,
+  )
+  put(
+    "public/static/contentIndex.json",
+    JSON.stringify({
+      index: { filePath: "index.md", links: [canvasSlug] },
+      [canvasSlug]: { filePath: canvasPath, slug: canvasSlug, title: "Personal Map" },
+    }),
+  )
+
+  const srcResult = checkSource(source, { allowlistPath, requireAllAllowlisted: true })
+  assert.equal(srcResult.canvases, 1)
+  assert.equal(srcResult.notes, 2)
+
+  const outResult = checkOutput(output, { allowlistPath })
+  assert.equal(outResult.canvasPages, 1)
+
+  const cli = fileURLToPath(new URL("../scripts/prepublish-guard.mjs", import.meta.url))
+  for (const mode of ["source", "output"]) {
+    const res = spawnSync(process.execPath, [cli, mode], {
+      cwd: root,
+      encoding: "utf8",
+      env: { ...process.env, GARDEN_CANVAS_ALLOWLIST: allowlistPath },
+    })
+    assert.equal(res.status, 0, res.stderr + res.stdout)
+  }
+})
+
+test("non-allowlisted canvas fails closed with exit 1 in source, index, output, and CLI", (t) => {
+  const { root, source, output, put } = fixture(t)
+  const allowlistPath = join(root, "canvas-allowlist.json")
+  put(
+    "canvas-allowlist.json",
+    JSON.stringify({ version: 1, canvases: ["Atlas/Canvas/Allowed.canvas"] }),
+  )
+  put(
+    "content/Atlas/Canvas/Unlisted.canvas",
+    JSON.stringify({ nodes: [{ id: "1", type: "text", text: "Hello" }], edges: [] }),
+  )
+
+  assert.throws(() => checkSource(source, { allowlistPath }), /restricted path or unreviewed file/)
+
+  const cli = fileURLToPath(new URL("../scripts/prepublish-guard.mjs", import.meta.url))
+  const res = spawnSync(process.execPath, [cli, "source"], {
+    cwd: root,
+    encoding: "utf8",
+    env: { ...process.env, GARDEN_CANVAS_ALLOWLIST: allowlistPath },
+  })
+  assert.equal(res.status, 1)
+
+  assert.throws(
+    () =>
+      checkIndex(
+        { "atlas/canvas/unlisted.canvas": { filePath: "Atlas/Canvas/Unlisted.canvas" } },
+        { allowlistPath },
+      ),
+    /restricted path or unreviewed file/,
+  )
+
+  put("public/atlas/canvas/unlisted.canvas.html", "<article>Unlisted</article>")
+  assert.throws(() => checkOutput(output, { allowlistPath }), /restricted path or unreviewed file/)
+})
+
+test("allowlisted canvas with forbidden path, company/secret keyword, or non-public file node fails (exit 1)", (t) => {
+  const { root, source, put } = fixture(t)
+  const allowlistPath = join(root, "canvas-allowlist.json")
+  const canvasPath = "Atlas/Canvas/Vetted.canvas"
+  put("canvas-allowlist.json", JSON.stringify({ version: 1, canvases: [canvasPath] }))
+
+  const forbiddenPayloads = [
+    { nodes: [{ id: "1", type: "text", text: "See Spaces/Private/notes.md" }] },
+    { nodes: [{ id: "1", type: "text", text: "Backup in secrets重要" }] },
+    { nodes: [{ id: "1", type: "text", text: "Calendar/Daily notes/2025-01-01.md" }] },
+    { nodes: [{ id: "1", type: "text", text: "Spaces/1-Project/拓扑灵犀 architecture" }] },
+    { nodes: [{ id: "1", type: "text", text: "Old Spaces/4-Archive/legacy" }] },
+    { nodes: [{ id: "1", type: "text", text: "ingtube service map" }] },
+    { nodes: [{ id: "1", type: "text", text: "账号密码 清单" }] },
+    { nodes: [{ id: "1", type: "text", text: "密码管理.base" }] },
+    { nodes: [{ id: "1", type: "text", text: "映兔内部系统" }] },
+    { nodes: [{ id: "1", type: "text", text: "golumo backend" }] },
+    { nodes: [{ id: "1", type: "group", label: "拓扑灵犀" }] },
+    { nodes: [{ id: "1", type: "text", text: "lev8 cluster" }] },
+    { nodes: [{ id: "1", type: "text", text: "minishop api" }] },
+    { nodes: [{ id: "1", type: "text", text: "117集群拓扑" }] },
+    { nodes: [{ id: "1", type: "text", text: "key=sk-proj-1234567890" }] },
+    { nodes: [{ id: "1", type: "text", text: "token ghp_abcdef123456" }] },
+    { nodes: [{ id: "1", type: "text", text: "AKIAIOSFODNN7EXAMPLE" }] },
+    { nodes: [{ id: "1", type: "text", text: "quotio-local-dev-key" }] },
+    { nodes: [{ id: "1", type: "link", url: "https://example.com/ingtube/docs" }] },
+    { nodes: [{ id: "1", type: "link", url: "file:///etc/passwd" }] },
+    {
+      nodes: [{ id: "1", type: "text", text: "Clean" }],
+      edges: [{ id: "e1", fromNode: "1", toNode: "1", label: "映兔" }],
+    },
+    { nodes: [{ id: "1", type: "file", file: "Notes/not-in-content.md" }] },
+    { nodes: [{ id: "1", type: "file", file: "Atlas/Canvas/Unlisted.canvas" }] },
+  ]
+
+  for (const payload of forbiddenPayloads) {
+    put("content/" + canvasPath, JSON.stringify(payload))
+    assert.throws(() => checkSource(source, { allowlistPath }), /Publication blocked/)
+  }
+
+  // Malformed JSON in an allowlisted canvas must also fail.
+  put("content/" + canvasPath, "{ not valid json")
+  assert.throws(() => checkSource(source, { allowlistPath }), /Publication blocked/)
+
+  // CLI exit code verification for a forbidden keyword inside an allowlisted canvas.
+  put(
+    "content/" + canvasPath,
+    JSON.stringify({ nodes: [{ id: "1", type: "text", text: "sk-live-secret-value" }] }),
+  )
+  const cli = fileURLToPath(new URL("../scripts/prepublish-guard.mjs", import.meta.url))
+  const res = spawnSync(process.execPath, [cli, "source"], {
+    cwd: root,
+    encoding: "utf8",
+    env: { ...process.env, GARDEN_CANVAS_ALLOWLIST: allowlistPath },
+  })
+  assert.equal(res.status, 1)
+  assert.doesNotMatch(res.stderr + res.stdout, /sk-live-secret-value/)
+})
+
+test("repository canvas allowlist is bounded (15-20), valid, and matches content/", () => {
+  const repoRoot = fileURLToPath(new URL("..", import.meta.url))
+  const allowlist = loadCanvasAllowlist()
+  assert.ok(
+    allowlist.rawPaths.length >= 15 && allowlist.rawPaths.length <= 20,
+    `Expected 15-20 allowlisted canvases, got ${allowlist.rawPaths.length}`,
+  )
+  const summary = checkSource(join(repoRoot, "content"), { requireAllAllowlisted: true })
+  assert.equal(summary.canvases, allowlist.rawPaths.length)
 })
