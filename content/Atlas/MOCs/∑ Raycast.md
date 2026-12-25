@@ -66,7 +66,7 @@ Raycast AI 将大型语言模型集成到您的日常工作流程中，提供快
 Raycast 提供了强大的窗口管理功能，可以替代 [[Rectangle]] 等专用工具。
 
 - [[Raycast Window Management]]
-- [[raycast windows management 快捷键布局.canvas]]
+- raycast windows management 快捷键布局
 
 ### 其他核心功能
 

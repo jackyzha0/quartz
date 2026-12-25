@@ -21,7 +21,7 @@ up:: [[🧰 本库使用指南]]
 
 - 快速过一遍官方帮助文档：[Obsidian Help](https://help.obsidian.md/)
   - 其实跟着官方帮助文档，**动手操作一遍**，于我（程序员、且对效率工具比较熟悉）个人而言，是最快的上手方式。
-- 实践过程中，遇到问题，可以先搜索一下落山鸡的帮助文档，很全面：[Obsidian中文教程 - Obsidian Publish](https://publish.obsidian.md/chinesehelp)
+- 遇到问题时，可以查阅 [Obsidian 官方帮助文档](https://help.obsidian.md/)。
   - 其他各种文章，基本都能在落山鸡的帮助文档中搜到索引。再次用文字感谢这个🐔。
   - 这位小姐姐写的一系列入门文章深入浅出，单拎出来推荐一下：[莉莉安Obsidian文章MOC - 经验分享 - Obsidian 中文论坛](https://forum-zh.obsidian.md/t/topic/324)。
   - 如果对插件情有独钟，这位台湾朋友，做了将近100个视频讲解各种插件的使用：[简睿学堂-emisjerry的个人空间\_哔哩哔哩\_bilibili](https://space.bilibili.com/1119961064)。关键在于，他**每个视频都配了文章**，小白看视频，老鸟看文章，各取所需，学习效率杠杠的。

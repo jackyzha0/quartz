@@ -321,6 +321,10 @@ See the [documentation](https://quartz.jzhao.xyz) for how to get started.
  * @param {*} argv arguments for `build`
  */
 export async function handleBuild(argv) {
+  if (path.resolve(argv.directory) === path.resolve("content")) {
+    const { checkSource } = await import("../../scripts/prepublish-guard.mjs")
+    checkSource(argv.directory)
+  }
   if (argv.concurrency !== undefined && argv.concurrency < 1) {
     console.error("Concurrency must be at least 1")
     process.exit(1)

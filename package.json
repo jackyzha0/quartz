@@ -20,7 +20,11 @@
     "test": "tsx --test",
     "profile": "0x -D prof ./quartz/bootstrap-cli.mjs build --concurrency=1",
     "install-plugins": "npx tsx ./quartz/plugins/loader/install-plugins.ts",
-    "prebuild": "npm run install-plugins"
+    "guard:source": "node scripts/prepublish-guard.mjs source",
+    "guard:output": "node scripts/prepublish-guard.mjs output",
+    "guard:links": "node scripts/check-external-links.mjs",
+    "prebuild": "npm run guard:source && npm run install-plugins",
+    "build": "node scripts/build-garden.mjs && npm run guard:output && npm run guard:links"
   },
   "engines": {
     "npm": ">=12",

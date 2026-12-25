@@ -28,7 +28,7 @@ published: 2026-05-15T17:30:29.088Z
 - 将canvas pin以后，双击白板内的md文件的标题，会在另一个tab页中打开该文件，非常实用。
 - 要检索某个md文件或canvas文件，是否被其他canvas引用，目前反向链接面板无数据，可以通过[[Omnisearch]]搜索，曲线救国实现。
 - canvas中可以嵌入excalidraw源文件，直接显式图片
-  - [[canvas 嵌入高级视图使用示例.canvas|canvas 嵌入高级视图使用示例]]
+  - canvas 嵌入高级视图使用示例
   - [[∑ BASE|Bases]]文件，可以直接显示
   - [[Lineage|类似gingko的插件]]也可以直接显示
   - [[DB Folder]]文件，直接显式表格

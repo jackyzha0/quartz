@@ -1,5 +1,5 @@
 [build]
-command = "git fetch --unshallow || true && mv -f content/AboutTheGarden.md content/index.md && npm install --global npm@12.0.2 && npx quartz plugin restore && npx quartz build"
+command = "(git fetch --unshallow || true) && npm install --global npm@12.0.2 && npm run build"
 publish = "public"
 
 [build.environment]

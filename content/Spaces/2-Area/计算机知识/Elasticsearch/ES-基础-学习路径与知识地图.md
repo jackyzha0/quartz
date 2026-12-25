@@ -69,7 +69,7 @@ published: 2026-08-04T14:33:52.893Z
 ### 4. 如何使用 Canvas + MOC + 原子笔记
 
 - [ ] 说明组合用法：
-  - [ ] 打开 Canvas：[[Elasticsearch-从入门到精通.canvas]] 看整体结构和依赖。
+  - [ ] 打开 Canvas：Elasticsearch-从入门到精通 看整体结构和依赖。
   - [ ] 打开 MOC：[[∑ Elasticsearch]] 查看任务清单与子笔记列表。
   - [ ] 根据当前关注点，跳转到对应 ES-... 原子笔记学习和补充。
 - [ ] 建议工作流：

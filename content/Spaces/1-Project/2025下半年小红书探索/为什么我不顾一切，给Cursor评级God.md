@@ -9,7 +9,7 @@ published: 2026-08-04T14:33:52.823Z
 
 ## 图片来源
 
-![[obsidian和cursor联用.canvas|obsidian和cursor联用]]
+obsidian和cursor联用
 
 ## 最终图片
 

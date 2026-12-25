@@ -35,7 +35,7 @@ Capture -> Route -> Compile -> Canonicalize -> Execute -> Review
 
 ## 每天怎么用
 
-1. 新想法先放 `Calendar/Daily notes/`。
+1. 新想法先放 `日记目录`。
 2. 外部资料先放 `Sources/`，不要直接改写成常青笔记。
 3. 可复用概念才进 `Cards/`。
 4. 可执行事项进 `Calendar/Tasks/`。

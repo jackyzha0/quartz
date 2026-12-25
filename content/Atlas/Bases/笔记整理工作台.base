@@ -15,11 +15,10 @@ formulas:
   双阅读源: file.inFolder("Sources/Books/多看阅读同步") || file.inFolder("Sources/Books/微信读书同步")
   附件副本命名: file.ext != "md" && (file.name.contains(" 1.") || file.name.contains(" 2.") || file.name.contains(" copy.") || file.name.contains(" 副本."))
   可疑卡片: file.inFolder("Cards") && file.ext == "md" && file.size < 350
-  可疑空白日记: file.inFolder("Calendar/Daily notes") && file.ext == "md" && file.size < 250
   知识层文件: file.inFolder("Cards") || file.inFolder("Spaces") || file.inFolder("Atlas") || file.inFolder("🍀 花园导览")
   知识层小而无出链: formula.知识层文件 && formula.无出链 && formula.小文件
-  清理类型: if(formula.任务镜像, "任务镜像", if(formula.附件副本命名, "附件副本", if(formula.可疑卡片, "可疑卡片", if(formula.同步来源, "同步来源", if(formula.双阅读源, "双阅读源", if(formula.可疑空白日记, "超短日记", if(formula.知识层小而无出链, "知识层无出链", if(formula.无出链, "无出链", "观察"))))))))
-  清理优先级: if(formula.任务镜像, 95, if(formula.附件副本命名, 90, if(formula.可疑卡片, 86, if(formula.双阅读源, 80, if(formula.同步来源, 78, if(formula.可疑空白日记, 75, if(formula.知识层小而无出链, 66, if(formula.无出链 && formula.知识层文件, 48, 20))))))))
+  清理类型: if(formula.任务镜像, "任务镜像", if(formula.附件副本命名, "附件副本", if(formula.可疑卡片, "可疑卡片", if(formula.同步来源, "同步来源", if(formula.双阅读源, "双阅读源", if(formula.知识层小而无出链, "知识层无出链", if(formula.无出链, "无出链", "观察")))))))
+  清理优先级: if(formula.任务镜像, 95, if(formula.附件副本命名, 90, if(formula.可疑卡片, 86, if(formula.双阅读源, 80, if(formula.同步来源, 78, if(formula.知识层小而无出链, 66, if(formula.无出链 && formula.知识层文件, 48, 20)))))))
 properties:
   formula.清理类型:
     displayName: 清理类型
@@ -39,8 +38,6 @@ properties:
     displayName: 附件副本
   formula.可疑卡片:
     displayName: 可疑卡片
-  formula.可疑空白日记:
-    displayName: 超短日记
   formula.知识层小而无出链:
     displayName: 知识层小而无出链
   ai-organized:
@@ -185,21 +182,6 @@ views:
       - ai-organized-at
     sort:
       - property: file.size
-        direction: DESC
-  - type: table
-    name: 日历层｜超短日记
-    filters:
-      and:
-        - formula.可疑空白日记
-    order:
-      - file.name
-      - file.folder
-      - file.size
-      - file.mtime
-      - ai-organized
-      - ai-organized-kind
-    sort:
-      - property: file.mtime
         direction: DESC
   - type: table
     name: 已标记｜整理完成

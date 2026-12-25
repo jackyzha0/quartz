@@ -48,6 +48,9 @@ jobs:
 
       - run: npm ci
 
+      - name: Check garden publication policy
+        run: npm run guard:source
+
       - name: Install theme switcher test dependencies
         run: npm ci --prefix local-plugins/theme-switcher
 

@@ -9,7 +9,7 @@ published: 2026-08-04T14:33:52.705Z
 
 相关：[[滴答清单官方理解的ppv]]
 
-[Notion Life Design with Pillars, Pipelines & Vaults (PPV)](https://www.yearzero.io/notion-life-design)
+Notion Life Design with Pillars, Pipelines & Vaults (PPV)
 
 [Notion人生經營系統 (PPV) 介紹 | Day 170 - YouTube](https://www.youtube.com/watch?v=2qLrIp1YGUQ)
 
@@ -18,7 +18,7 @@ published: 2026-08-04T14:33:52.705Z
 PPV就像一个人生经营系统。相比于[[P.A.R.A]]，更容易融入[[GTD]]，并强调了定期回顾和检视流程的重要性。
 ![image.png](https://img2.oldwinter.top/202303191834862.png)
 
-![[PPV人生管理系统.canvas]]
+PPV人生管理系统
 
 [[PPV 系统工作流]]
 

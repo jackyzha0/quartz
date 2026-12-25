@@ -10,6 +10,19 @@ configuration:
   baseUrl: garden.oldwinter.top
   ignorePatterns:
     - private
+    - "**/[Pp][Rr][Ii][Vv][Aa][Tt][Ee]/**"
+    - "**/secrets重要/**"
+    - "**/账号密码/**"
+    - "**/4-Archive/**"
+    - "**/Daily/**"
+    - "**/Daily notes/**"
+    - "Calendar/Daily notes/**"
+    - "Spaces/1-Project/拓扑灵犀/**"
+    - "**/*拓扑灵犀*"
+    - "**/*拓扑灵犀*/**"
+    - "**/*AI-Agent公司*"
+    - "**/*AI-Agent公司*/**"
+    - "**/*.[cC][aA][nN][vV][aA][sS]"
     - "**/*.excalidraw.md"
   theme:
     fontOrigin: googleFonts
@@ -229,7 +242,7 @@ plugins:
       showSpines: true
       animateTransitions: true
   - source: "@quartz-community/canvas-page"
-    enabled: true
+    enabled: false
     order: 50
     options: {}
   - source: "@quartz-community/bases-page"

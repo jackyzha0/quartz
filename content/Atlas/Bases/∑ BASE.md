@@ -29,13 +29,12 @@ Base 视图发现优先用静态 helper：`rtk just base-views path="Atlas/Bases
 | `active-specialist` workbench | [[Atlas/Bases/LifeOS 工作台.base]] | 健康、训练、饮食、睡眠和 LifeOS 复盘入口巡检。 |
 | meta-index, not daily entry | [[Atlas/Bases/∑ Bases 控制台.base]] | 维护 Base / dashboard 本身时使用，不作为普通每日入口。 |
 | `archive-candidate` pending validation | [[Atlas/Bases/清理面板 - ai生成.base]] | 与整理工作台有重叠；Task 9 再决定 docs-only demotion 或 no-op。 |
-| `private-protected` | [[密码管理.base]] | 密码 / 凭据语义保护面；不公开、不外链化、不作为清理入口。 |
 
 模板类 Base 默认属于 `template`：保留在 [[#模板文件]] 和 [[#模板汇总]]，但不进入 daily entry。上表口径来自 [[_system/docs/plans/2026-06-07-vault-focus-consolidation/dashboard-rubric|dashboard-rubric]]；后续 `.base` 改动必须另有显式 manifest 或验证任务。
 
 ## PARA
 
-- 旧 `📥 Inbox.base` 已随根目录 Inbox 清理退役；新内容按 [[这条笔记该去哪]] 分流到 `Calendar/Daily notes/`、`Sources/Clippings/`、`Sources/`、`Cards/` 或 `Spaces/`。
+- 旧 `📥 Inbox.base` 已随根目录 Inbox 清理退役；新内容按 [[这条笔记该去哪]] 分流到 `日记目录`、`Sources/Clippings/`、`Sources/`、`Cards/` 或 `Spaces/`。
 - [[Resources.base]]
 - [[Archive.base]]
 - [[Areas.base]]
@@ -101,7 +100,7 @@ Base 视图发现优先用静态 helper：`rtk just base-views path="Atlas/Bases
 
 `Topics｜Skills` 是 Skills 主线的大视图，承接 skill 价值、渐进式加载、repo-local / 默认层 / 市场分发、触发质量、measurement、eval、个人 AI 基础设施和职业工作流入口等页面。2026-04-28 Sprint 307 静态复查：当前 71 页，类型分布为 28 个 source\_summary、26 个 query、17 个 synthesis；状态为 10 个 done、61 个 review。其中 13 页与 `Topics｜Skills Eval` 重叠，1 页与 `Topics｜AI Toolchain` 重叠，18 页同时带其他工具标签。当前不收窄 `Topics｜Skills`，不新增 `Topics｜Skills Governance` 子视图；继续 Skills 线时，默认主线从这里进，真实触发 / benchmark / measurement 闭环从 `Topics｜Skills Eval` 进。
 
-`Topics｜Skills Eval` 用来集中复查 skills 主题里的触发、测量、benchmark、真实任务样本和 review 闭环。2026-04-27 复查后结果集从 9 页补强到 13 页；2026-04-28 已把 `json-canvas` 下一轮推进到真实旧 Canvas 样本，引用 [[Atlas/Canvas/Claude Code Agent Harness 的 Action Space 设计拆解.canvas]] 并用 validator 支持 `source_canvas_path`。真实 `iteration-004` 首次尝试被 Claude CLI 503 阻断，后续 45 秒最小探针仍 timeout，当前没有可判分 raw Canvas；继续 Skills eval 时先确认最小探针稳定恢复，再跑 `with_skill / baseline` 和人工视觉 review。探针未恢复前，不要每个 heartbeat 重试模型 benchmark；优先转向本地可验证的 review 资产或工作台结果集。
+`Topics｜Skills Eval` 用来集中复查 skills 主题里的触发、测量、benchmark、真实任务样本和 review 闭环。2026-04-27 复查后结果集从 9 页补强到 13 页；2026-04-28 已把 `json-canvas` 下一轮推进到真实旧 Canvas 样本，引用 Claude Code Agent Harness 的 Action Space 设计拆解 并用 validator 支持 `source_canvas_path`。真实 `iteration-004` 首次尝试被 Claude CLI 503 阻断，后续 45 秒最小探针仍 timeout，当前没有可判分 raw Canvas；继续 Skills eval 时先确认最小探针稳定恢复，再跑 `with_skill / baseline` 和人工视觉 review。探针未恢复前，不要每个 heartbeat 重试模型 benchmark；优先转向本地可验证的 review 资产或工作台结果集。
 
 `Topics｜Tools` 是 Raycast / Claude Code / Codex / Obsidian / Skills 五类工具主题的宽联合巡检面。2026-04-28 Sprint 306 静态复查：当前 319 页，类型分布为 143 个 query、101 个 source\_summary、75 个 synthesis；状态为 43 个 done、1 个 draft、275 个 review。它和 `Topics｜Skills Eval` 的重叠是 13 页，和 `Topics｜AI Toolchain` 的重叠只有 4 页，主要是 `obsidian-cli` 证据链；因此当前不把它收窄，也不新增 `Topics｜Tools Governance` 子视图。使用时把它当横向盘点入口，不当待清空队列；具体推进仍优先进入 `Topics｜Raycast`、`Topics｜ClaudeCode`、`Topics｜Codex`、`Topics｜Obsidian`、`Topics｜Skills`、`Topics｜Skills Eval` 或 `Topics｜AI Toolchain`。
 

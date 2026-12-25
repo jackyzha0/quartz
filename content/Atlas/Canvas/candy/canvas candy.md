@@ -17,7 +17,7 @@ published: 2026-08-23T12:51:57.442Z
 
 效果预览：
 
-[[Headers Footers Combined - canvas candy demo.canvas|Headers Footers Combined - canvas candy demo]]
+Headers Footers Combined - canvas candy demo
 
 ## 支持的语法
 

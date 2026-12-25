@@ -23,7 +23,7 @@ published: 2026-05-15T17:30:29.093Z
 
 ## 1. 路线图入口
 
-- Canvas 地图：[[Elasticsearch-从入门到精通.canvas]]
+- Canvas 地图：Elasticsearch-从入门到精通
 
 建议用法：
 

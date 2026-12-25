@@ -34,7 +34,7 @@ published: 2026-08-23T12:51:59.589Z
 
 ## 图片生成类
 
-[AI Prompt Library](https://aifra.me/library)
+AI Prompt Library
 
 [awesome-gpt4o-images](https://github.com/jamez-bondos/awesome-gpt4o-images)
 

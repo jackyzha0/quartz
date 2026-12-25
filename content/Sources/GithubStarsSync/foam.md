@@ -3,7 +3,7 @@ publish: true
 permalink: /Sources/GithubStarsSync/foam.md
 description: A personal knowledge management and sharing system for VSCode
 created: 2025-06-15
-modified: 2025-06-15 - VSCode插件
+modified: 2025-06-15
 published: 2026-05-15T17:30:28.565Z
 ---
 

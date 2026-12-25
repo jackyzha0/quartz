@@ -1,8 +1,0 @@
-filters:
-  and:
-    - topics.containsAny(link("secrets重要 - fileclass"))
-views:
-  - type: table
-    name: Table
-    columnSize:
-      file.name: 279

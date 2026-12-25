@@ -80,7 +80,6 @@ The vault automation ships with a layered observability stack. All integrations 
 ### Where to check deploy / publish impact
 
 - **Static garden publish**: <https://garden.oldwinter.top> (Quartz-synced from `Spaces/Published/`)
-- **GitHub Actions runs**: <https://github.com/oldwinter/notes-backup/actions>
 - **Quality gate evidence**: artifacts uploaded by `.github/workflows/agent-readiness.yml` (`agent-readiness-evidence`, `flaky-test-evidence`)
 - **Repository health snapshot**: `just health` and `just health-report`
 - **Sentry / Datadog / PostHog dashboards**: only available when the corresponding env vars are configured (see above)

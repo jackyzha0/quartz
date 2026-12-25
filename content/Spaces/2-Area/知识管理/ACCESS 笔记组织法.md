@@ -10,7 +10,7 @@ published: 2026-08-04T14:33:52.885Z
 > [!NOTE] Title
 > 虽然[[Nick Milo]]这几年又更新了什么ACE笔记组织法，但我觉得可能更多地是他出于出课程卖课的需求，我用ACCESS感觉已经足够，不想也不需要再做大调整了。
 
-[[ACCESS 笔记组织法-竖向.canvas|ACCESS 笔记组织法-竖向]]
+ACCESS 笔记组织法-竖向
 
 [Folders or Links? The ACCESS Approach - YouTube](https://www.youtube.com/watch?v=p0zWJ-TLghw)
 
