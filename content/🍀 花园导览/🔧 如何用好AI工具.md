@@ -4,6 +4,7 @@ permalink: /🍀 花园导览/🔧 如何用好AI工具.md
 aliases:
   - 如何用好AI工具
 title: 🔧 如何用好AI工具
+description: "总结高效使用 AI 工具的联网判断、上下文供给与清晰提示三步法，梳理聊天、副驾与 Agent 选型。"
 created: 2023-03-16
 modified: 2026-04-26
 published: 2026-05-31T13:40:08.619Z

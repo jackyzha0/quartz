@@ -2,6 +2,7 @@
 publish: true
 permalink: /Spaces/3-Resource/人/Tiago Forte.md
 title: 🧑Tiago Forte
+description: "介绍 PARA 组织法与渐进式总结提出者、《构建第二大脑》作者 Tiago Forte 人物卡片。"
 created: 2022-06-19
 modified: 2023-03-14
 published: 2026-05-15T17:30:27.875Z

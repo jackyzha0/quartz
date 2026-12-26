@@ -2,6 +2,7 @@
 publish: true
 permalink: /Cards/FAST法则 - 张永锡.md
 title: FAST法则 - 张永锡
+description: "总结张永锡时间管理 FAST 四步法则口诀：先吃青蛙、列清单、大事切片与计时专注。"
 created: 2023-03-11
 modified: 2025-05-21
 published: 2026-05-15T17:30:26.807Z

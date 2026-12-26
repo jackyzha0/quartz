@@ -2,6 +2,7 @@
 publish: true
 permalink: /Extras/Prompts/∑ MOC - prompts 提示词管理.md
 title: ∑ MOC - prompts 提示词管理
+description: "汇总可复用提示词素材与检索入口，并衔接 LLM Wiki 中的提示词评测与治理工作面。"
 created: 2025-04-24
 modified: 2026-05-01
 published: 2026-08-23T12:51:59.589Z

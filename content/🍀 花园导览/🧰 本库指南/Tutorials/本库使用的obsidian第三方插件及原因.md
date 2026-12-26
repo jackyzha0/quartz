@@ -2,6 +2,7 @@
 publish: true
 permalink: /🍀 花园导览/🧰 本库指南/Tutorials/本库使用的obsidian第三方插件及原因.md
 title: 本库使用的obsidian第三方插件及原因
+description: "列出本库长期启用的 Obsidian 第三方插件清单及选用原因索引。"
 created: 2022-08-09
 modified: 2025-07-10
 published: 2026-05-15T17:30:28.691Z

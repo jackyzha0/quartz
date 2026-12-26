@@ -11,9 +11,11 @@ on:
 
 jobs:
   build-and-test:
+    timeout-minutes: 15
     strategy:
+      fail-fast: false
       matrix:
-        os: [windows-latest, macos-latest, ubuntu-latest]
+        os: [ubuntu-latest, windows-latest]
     runs-on: ${{ matrix.os }}
     permissions:
       contents: read

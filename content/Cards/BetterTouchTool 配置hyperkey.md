@@ -2,6 +2,7 @@
 publish: true
 permalink: /Cards/BetterTouchTool 配置hyperkey.md
 title: BetterTouchTool 配置hyperkey
+description: "记录使用 BetterTouchTool 将修饰键配置为 Hyperkey 的界面设置与对照参考。"
 created: 2025-06-18
 modified: 2025-06-18
 published: 2026-08-23T12:51:57.848Z

@@ -1,5 +1,6 @@
 ---
 publish: true
+description: "展示用于生成 Obsidian 高级 Canvas 架构图的提示词截图与实际渲染效果参考。"
 permalink: /Extras/Prompts/通用/Obsidian advanced canvas 生成.md
 created: 2025-05-14
 modified: 2025-05-26

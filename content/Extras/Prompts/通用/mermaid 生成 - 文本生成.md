@@ -1,5 +1,6 @@
 ---
 publish: true
+description: "提供将文章自动拆解并转换为流程图、时序图、组织结构图或 ER 图等 Mermaid 图表的提示词。"
 permalink: /Extras/Prompts/通用/mermaid 生成 - 文本生成.md
 created: 2025-05-03
 modified: 2025-05-26

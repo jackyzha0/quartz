@@ -1,5 +1,6 @@
 ---
 publish: true
+description: "介绍 Obsidian 插件 Note Toolbar 的自定义工具栏语法示例及其与间隔重复插件的联动体验。"
 permalink: /🍀 花园导览/🧰 本库指南/Obsidian/Plugins/Note Toolbar.md
 aliases:
   - note-toolbar

@@ -2,6 +2,7 @@
 publish: true
 permalink: /Spaces/2-Area/数字花园建设与维护/§ TOCs.md
 title: § TOCs
+description: "整理数字花园核心笔记的结构化目录（TOC），覆盖建园理念、笔记组织法与非虚构写作体系。"
 created: 2022-08-14
 modified: 2025-07-09
 published: 2026-05-15T17:35:24.208Z

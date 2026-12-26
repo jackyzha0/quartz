@@ -1,5 +1,6 @@
 ---
 publish: true
+description: "记录 Perplexity 出品的 Comet 浏览器体验与早期邀请码分享卡片。"
 permalink: /Cards/comet浏览器.md
 aliases:
   - comet

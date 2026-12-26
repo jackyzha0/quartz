@@ -2,6 +2,7 @@
 publish: true
 permalink: /Spaces/2-Area/云服务和部署/CloudFlare.md
 title: CloudFlare
+description: "记录 Cloudflare 配合 AI 生成 Wrangler 命令的用法及 Supabase 等参考。"
 created: 2022-07-01
 modified: 2023-03-14
 published: 2026-08-10T08:56:39.744Z

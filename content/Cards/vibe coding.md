@@ -4,6 +4,7 @@ permalink: /Cards/vibe coding.md
 aliases:
   - 氛围编码
 title: vibe coding
+description: "阐释 Vibe Coding 纯自然语言全自动写码的理解、YOLO 模式安全替代 rm 的技巧与资深用法。"
 created: 2025-03-16
 modified: 2026-01-02
 published: 2026-08-04T14:56:46.702Z

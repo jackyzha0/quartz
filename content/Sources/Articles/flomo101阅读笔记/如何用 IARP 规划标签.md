@@ -2,6 +2,7 @@
 publish: true
 permalink: /Sources/Articles/flomo101阅读笔记/如何用 IARP 规划标签.md
 title: 如何用 IARP 规划标签
+description: "解读 flomo 提出的 IARP 标签规划方法，探讨如何区分导航标签与补充标签以替代僵化目录。"
 created: 2022-07-22
 modified: 2023-03-14
 published: 2026-05-15T17:30:28.452Z

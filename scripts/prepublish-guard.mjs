@@ -7,7 +7,7 @@ import { parse } from "yaml"
 const DEFAULT_ALLOWLIST_PATH = fileURLToPath(new URL("./canvas-allowlist.json", import.meta.url))
 
 const restricted =
-  /(?:^|[^\p{L}\p{N}_-])(?:private|4-archive|daily(?:[ _-]+notes)?)(?=\/)|secrets重要|拓扑灵犀|ai[ _-]*agent[ _-]*公司|账号密码\/|calendar\/daily(?:[ _-]+notes)?\b/iu
+  /(?:^|[^\p{L}\p{N}_-])(?:private|4-archive|daily(?:[ _-]+notes)?)(?=\/)|secrets重要|拓扑灵犀|ai[ _-]*agent[ _-]*公司|账号密码\/|密码管理|calendar\/daily(?:[ _-]+notes)?\b|映兔|ingtube|golumo|lev8|minishop|117集群/iu
 const canvasForbidden =
   /(?:^|[^\p{L}\p{N}_-])(?:spaces\/private\/|calendar\/daily(?:[ _-]+notes)?\/|spaces\/1-project\/拓扑灵犀|spaces\/4-archive\/)|secrets重要|拓扑灵犀|ingtube|账号密码|密码管理|映兔|golumo|lev8|minishop|117集群/iu
 const canvasSecretTokens = /(?:^|[^\p{L}\p{N}_-])sk-|ghp_|AKIA|quotio-local-/u

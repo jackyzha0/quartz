@@ -2,6 +2,7 @@
 publish: true
 permalink: /Sources/Clippings/_ Clippings Readme.md
 title: _ Clippings Readme
+description: "说明 Sources/Clippings 剪藏文库目录规范、根剪藏合并迁入记录及去重归位状态。"
 created: 2026-05-12
 modified: 2026-08-23
 published: 2026-08-23T13:56:20.625Z

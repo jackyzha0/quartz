@@ -6,6 +6,7 @@ aliases:
   - 索引笔记
   - Map Of Content
 title: MOC
+description: "解释 MOC（内容地图）的概念定义、在知识库中承担的中间导航职责及与 LLM Wiki 的衔接。"
 created: 2022-06-09
 modified: 2026-03-14
 published: 2026-08-04T14:33:52.677Z

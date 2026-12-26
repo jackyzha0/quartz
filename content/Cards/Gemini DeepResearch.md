@@ -1,5 +1,6 @@
 ---
 publish: true
+description: "记录使用 Gemini Deep Research 调研插件、软件与快捷键方案的实践心得与检索思路。"
 permalink: /Cards/Gemini DeepResearch.md
 created: 2025-04-28
 modified: 2025-07-11

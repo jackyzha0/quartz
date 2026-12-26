@@ -5,6 +5,7 @@ aliases:
   - deeplink
   - 深度链接
 title: URL scheme
+description: "探讨利用软件唯一 ID 与 URL Scheme 在 Obsidian 中一键定位跳转外部应用资源的原理。"
 created: 2022-06-09
 modified: 2024-10-25
 published: 2026-05-15T17:30:27.096Z

@@ -4,6 +4,7 @@ permalink: /🍀 花园导览/🧰 本库指南/Obsidian/obsidian相关笔记/ob
 aliases:
   - obsidian的使用感受
 title: obsidian入门
+description: "梳理 Obsidian 本地纯文本知识库理念，并借史蒂芬·平克观点阐释线性文字与网状思考的转化。"
 created: 2022-06-09
 modified: 2026-05-01
 published: 2026-05-15T17:30:28.713Z

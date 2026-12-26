@@ -2,6 +2,7 @@
 publish: true
 permalink: /Cards/gemini-cli.md
 title: gemini-cli
+description: "记录 Gemini CLI 的实际运行体验、跳过权限确认等常用命令行技巧与相关笔记链接。"
 created: 2025-06-25
 modified: 2025-07-10
 published: 2026-08-04T14:33:52.721Z

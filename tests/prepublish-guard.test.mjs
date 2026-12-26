@@ -303,6 +303,26 @@ test("allowlisted canvas with forbidden path, company/secret keyword, or non-pub
   assert.doesNotMatch(res.stderr + res.stdout, /sk-live-secret-value/)
 })
 
+test("reject former-company and password-vault leakage in published markdown, index, and output HTML", (t) => {
+  const { source, output, put } = fixture(t)
+  for (const term of [
+    "映兔",
+    "ingtube",
+    "拓扑灵犀",
+    "密码管理",
+    "golumo",
+    "lev8",
+    "minishop",
+    "117集群",
+  ]) {
+    put("content/index.md", `---\npublish: true\n---\n- [[∑ ${term}]]`)
+    assert.throws(() => checkSource(source), /restricted reference/)
+    assert.throws(() => checkIndex({ index: { content: `note ${term}` } }), /restricted reference/)
+    put("public/index.html", `<article><p>${term}</p></article>`)
+    assert.throws(() => checkOutput(output), /restricted reference/)
+  }
+})
+
 test("repository canvas allowlist is bounded (15-20), valid, and matches content/", () => {
   const repoRoot = fileURLToPath(new URL("..", import.meta.url))
   const allowlist = loadCanvasAllowlist()

@@ -4,6 +4,7 @@ permalink: /Cards/daily note.md
 aliases:
   - 每日笔记
 title: dailynote
+description: "阐释每日笔记并非传统日记或工作日志，而是用来记录闪念、串联双链的个人主页与工作台。"
 created: 2022-06-09
 modified: 2025-07-09
 published: 2026-08-04T14:33:52.717Z

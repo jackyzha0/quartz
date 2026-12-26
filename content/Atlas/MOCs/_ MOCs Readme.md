@@ -4,6 +4,7 @@ permalink: /Atlas/MOCs/_ MOCs Readme.md
 aliases:
   - MOC
 title: ∑ MOCs
+description: "说明 Atlas/MOCs 目录定位、推荐先读入口以及跨主题长期维护 MOC 的存放边界。"
 created: 2022-06-06
 modified: 2026-03-14
 published: 2026-05-15T17:30:29.110Z

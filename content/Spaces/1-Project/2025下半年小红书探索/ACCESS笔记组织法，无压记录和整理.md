@@ -2,6 +2,7 @@
 publish: true
 permalink: /Spaces/1-Project/2025下半年小红书探索/ACCESS笔记组织法，无压记录和整理.md
 title: ACCESS笔记组织法，无压记录和整理
+description: "小红书图文素材记录，以竖向可视化图展示无压力记录与整理的 ACCESS 笔记组织法。"
 created: 2025-07-15
 modified: 2025-07-15
 published: 2026-08-04T14:33:52.820Z

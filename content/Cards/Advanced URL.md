@@ -2,6 +2,7 @@
 publish: true
 permalink: /Cards/Advanced URL.md
 title: Advanced URL
+description: "介绍 Obsidian Advanced URI 插件如何通过外部跳转打开指定文件与资源，实现跨软件联动。"
 created: 2022-06-09
 modified: 2023-03-14
 published: 2026-08-04T14:33:52.692Z

@@ -2,6 +2,7 @@
 publish: true
 permalink: /Spaces/2-Area/windows高效使用/∑ 快捷键（MacOS + Windows）.md
 title: ∑ 快捷键
+description: "汇总 Windows 与 macOS 跨平台常用系统、Hyper 键、F 功能区及文本编辑器快捷键索引。"
 created: 2022-06-09
 modified: 2024-11-21
 published: 2026-08-04T14:36:42.491Z

@@ -1,5 +1,6 @@
 ---
 publish: true
+description: "说明附件目录定期上传图床、保留图标供 Canvas 使用及依托 AI 按文件夹整理的维护规则。"
 permalink: /Extras/Attachments/_Attachments Readme.md
 created: 2025-06-24
 modified: 2025-07-09

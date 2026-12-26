@@ -5,6 +5,7 @@ aliases:
   - frontdata
   - properties
 title: frontmatter
+description: "介绍 Markdown 文件开头 YAML Frontmatter 元数据定义及在博客笔记系统中的作用。"
 created: 2022-06-09
 modified: 2023-03-14
 published: 2026-08-04T14:33:52.720Z

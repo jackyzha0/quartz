@@ -2,6 +2,7 @@
 publish: true
 permalink: /Sources/Articles/flomo101阅读笔记/∑ flomo101阅读笔记.md
 title: ∑ flomo101阅读笔记
+description: "整理 flomo 101 思维方式专栏阅读笔记汇总，分享极简高亮与 Callout 摘录实践心得。"
 created: 2022-07-20
 modified: 2023-03-14
 published: 2026-05-15T17:30:28.453Z

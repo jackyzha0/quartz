@@ -1,5 +1,6 @@
 ---
 publish: true
+description: "收藏深度剖析答案引擎 Perplexity.ai 背后工作机制与搜索架构的长文参考。"
 permalink: /Cards/perplexity.ai的工作机制背后原理.md
 created: 2025-07-29T15:04:09.553Z
 modified: 2025-08-15T13:59:57.948Z

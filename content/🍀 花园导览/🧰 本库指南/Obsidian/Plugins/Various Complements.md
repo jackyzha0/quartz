@@ -4,6 +4,7 @@ permalink: /🍀 花园导览/🧰 本库指南/Obsidian/Plugins/Various Complem
 aliases:
   - various-complements
 title: Various Complements
+description: "分享 Various Complements 自动补全插件中文分词词典配置、卡顿排查与快捷命令技巧。"
 created: 2022-06-09
 modified: 2025-06-06
 published: 2026-05-15T17:35:26.707Z

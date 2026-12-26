@@ -2,6 +2,7 @@
 publish: true
 permalink: /Cards/context 切换.md
 title: context 切换
+description: "结合《思考，快与慢》系统 1 与系统 2 理论，分析日常多场景中减少上下文切换成本的策略。"
 created: 2022-06-09
 modified: 2023-03-14
 published: 2026-05-15T17:35:23.013Z

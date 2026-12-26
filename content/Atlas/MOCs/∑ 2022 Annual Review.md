@@ -2,6 +2,7 @@
 publish: true
 permalink: /Atlas/MOCs/∑ 2022 Annual Review.md
 title: 2022 Annual Review
+description: "2022 年度数字花园笔记与思考复盘索引，汇总全年每日记录及主题卡片目录。"
 created: 2025-12-28
 modified: 2026-05-11
 published: 2026-05-15T17:35:28.113Z

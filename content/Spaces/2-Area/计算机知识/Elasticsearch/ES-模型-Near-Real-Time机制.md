@@ -4,6 +4,7 @@ permalink: /Spaces/2-Area/计算机知识/Elasticsearch/ES-模型-Near-Real-Time
 aliases:
   - ES-模型-Near-Real-Time机制
 title: ES-模型-Near-Real-Time机制
+description: "解析 ES 近实时（NRT）原理，拆解写入流程、refresh、segment 与 merge。"
 created: 2026-05-02
 modified: 2026-05-02
 published: 2026-05-11T17:25:27.786Z

@@ -2,6 +2,7 @@
 publish: true
 permalink: /Cards/vim 常用快捷键和命令.md
 title: vi常用快捷键
+description: "系统整理 Vim 普通模式下的光标移动、编辑与命令操作高频快捷键速查表。"
 created: 2022-06-15
 modified: 2023-03-14
 published: 2026-05-15T17:30:26.836Z

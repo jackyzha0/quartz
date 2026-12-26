@@ -2,6 +2,7 @@
 publish: true
 permalink: /Spaces/2-Area/macos高效使用/macos 批量修改不同扩展名的默认程序 - duti.md
 title: macos 批量修改不同扩展名的默认程序 - duti
+description: "介绍在 macOS 用 duti 命令行配合 AI 批量设置 json、md、yaml 默认打开应用。"
 created: 2024-12-16
 modified: 2025-06-24
 published: 2026-08-01T11:57:45.431Z

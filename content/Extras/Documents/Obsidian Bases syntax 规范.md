@@ -2,6 +2,7 @@
 publish: true
 permalink: /Extras/Documents/Obsidian Bases syntax 规范.md
 title: Obsidian Bases syntax 规范
+description: "收录 Obsidian `.base` 文件语法与代码块嵌入规范文档，便于手动编写与调试 Bases。"
 created: 2025-05-21
 modified: 2025-08-19
 published: 2026-08-04T14:33:52.769Z

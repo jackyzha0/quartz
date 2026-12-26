@@ -1,5 +1,6 @@
 ---
 publish: true
+description: "收录 Gemini Pro 与 GPT-3.5、GPT-4 模型能力对比测评讨论链接与结果配图。"
 permalink: /Cards/gemini pro vs gpt-3.5 vs gpt-4 模型能力对比测评.md
 created: 2023-12-22
 modified: 2023-12-26

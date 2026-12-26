@@ -2,6 +2,7 @@
 publish: true
 permalink: /Atlas/Bases/_ About Bases.md
 title: About DB folders
+description: "对比 Obsidian 1.9 原生 Bases 与 Dataview、表格优劣，并提醒坚持链接优先。"
 created: 2023-03-01
 modified: 2025-07-15
 published: 2026-05-15T17:30:29.087Z

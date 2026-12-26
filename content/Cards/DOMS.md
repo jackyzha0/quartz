@@ -4,6 +4,7 @@ permalink: /Cards/DOMS.md
 aliases:
   - 运动后延迟性肌肉疼痛
 title: DOMS
+description: "科普延迟性肌肉酸痛（DOMS）的成因、出现与缓解时间规律及其与超量恢复的关系。"
 created: 2022-09-04
 modified: 2023-03-14
 published: 2026-05-15T17:30:26.589Z

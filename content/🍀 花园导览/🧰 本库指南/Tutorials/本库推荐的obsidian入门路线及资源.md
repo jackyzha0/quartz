@@ -2,6 +2,7 @@
 publish: true
 permalink: /🍀 花园导览/🧰 本库指南/Tutorials/本库推荐的obsidian入门路线及资源.md
 title: 本库推荐的obsidian入门路线及资源
+description: "整理推荐给新手的 Obsidian 视频入门课与循序渐进学习资源路线。"
 created: 2022-07-14
 modified: 2023-03-14
 published: 2026-05-15T17:30:28.690Z

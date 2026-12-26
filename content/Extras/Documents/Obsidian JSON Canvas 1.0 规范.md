@@ -1,5 +1,6 @@
 ---
 publish: true
+description: "收录 JSON Canvas 1.0 官方规范，说明顶层 nodes、edges 结构与节点字段定义。"
 permalink: /Extras/Documents/Obsidian JSON Canvas 1.0 规范.md
 created: 2025-04-25T14:49:37.291Z
 modified: 2025-08-15T13:59:59.696Z

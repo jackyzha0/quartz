@@ -2,6 +2,7 @@
 publish: true
 permalink: /Spaces/2-Area/macos高效使用/MacOS 常用快捷键.md
 title: MacOS 常用快捷键
+description: "系统整理 macOS 下文件管理、应用窗口切换、编辑与系统操作的高频实用快捷键清单。"
 created: 2023-12-24
 modified: 2024-12-19
 published: 2026-08-01T11:57:45.430Z

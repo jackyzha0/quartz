@@ -4,6 +4,7 @@ permalink: /Cards/HOMEPAGE.md
 aliases:
   - Homepage
 title: Homepage
+description: "个人数字花园本地主页卡片，聚合最近编辑与新建笔记视图，借鉴 LYT 理念作为思考起点。"
 created: 2023-01-23
 modified: 2023-03-14
 published: 2026-05-15T17:30:26.773Z

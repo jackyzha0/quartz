@@ -2,6 +2,7 @@
 publish: true
 permalink: /Cards/渐进式 - progressive.md
 title: 渐进式 - progressive
+description: "以 Vue 分层设计与双链笔记写作为例，阐释开箱即用且随需求平滑演进的渐进式理念。"
 created: 2022-06-09
 modified: 2026-05-01
 published: 2026-08-04T14:33:52.763Z

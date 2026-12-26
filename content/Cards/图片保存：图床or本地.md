@@ -2,6 +2,7 @@
 publish: true
 permalink: /Cards/图片保存：图床or本地.md
 title: 图片保存：图床or本地
+description: "权衡图床分享便利性与本地图片支持反向链接的优势，并指出 Base64 污染 Markdown 的弊端。"
 created: 2022-07-27
 modified: 2023-03-14
 published: 2026-05-15T17:30:27.081Z

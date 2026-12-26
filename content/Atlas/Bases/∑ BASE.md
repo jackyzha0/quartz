@@ -4,6 +4,7 @@ permalink: /Atlas/Bases/∑ BASE.md
 aliases:
   - Bases
 title: ∑ BASE
+description: "本库 Obsidian Bases 与仪表盘深度参考索引，区分默认主入口、专题视图与模板清单。"
 created: 2025-05-22
 modified: 2026-06-12
 published: 2026-08-23T12:51:57.441Z

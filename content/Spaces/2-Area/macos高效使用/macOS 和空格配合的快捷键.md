@@ -2,6 +2,7 @@
 publish: true
 permalink: /Spaces/2-Area/macos高效使用/macOS 和空格配合的快捷键.md
 title: macOS 和空格配合的快捷键
+description: "分享 macOS 下各类修饰键与空格组合呼出悬浮窗的快捷键方案，降低打断心流的成本。"
 created: 2025-03-05
 modified: 2025-07-18
 published: 2026-08-04T14:33:52.872Z

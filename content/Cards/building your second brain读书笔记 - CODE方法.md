@@ -2,6 +2,7 @@
 publish: true
 permalink: /Cards/building your second brain读书笔记 - CODE方法.md
 title: building your second brain读书笔记 - CODE方法
+description: "整理《构建第二大脑》中 CODE 四步法（捕获、组织、内化、表达）与个人系统的对应实践。"
 created: 2022-06-30
 modified: 2024-06-10
 published: 2026-08-04T14:33:52.712Z

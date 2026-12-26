@@ -2,6 +2,7 @@
 publish: true
 permalink: /Cards/org-mode.md
 title: org-mode
+description: "记录 Emacs Org-mode 类似子弹笔记的文本标记与事务处理理念及入门参考文章。"
 created: 2022-06-09
 modified: 2023-03-14
 published: 2026-05-15T17:30:26.508Z

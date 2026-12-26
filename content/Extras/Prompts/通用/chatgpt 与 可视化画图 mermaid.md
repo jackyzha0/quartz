@@ -2,6 +2,7 @@
 publish: true
 permalink: /Extras/Prompts/通用/chatgpt 与 可视化画图 mermaid.md
 title: chatgpt 与 可视化画图 mermaid
+description: "整理借助大模型将阅读材料转化为 Mermaid、SVG 或 Graphviz 可视化图表的提示思路。"
 created: 2024-11-04
 modified: 2026-08-23
 published: 2026-08-23T12:51:59.590Z

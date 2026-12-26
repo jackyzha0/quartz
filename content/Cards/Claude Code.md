@@ -1,5 +1,6 @@
 ---
 publish: true
+description: "记录 Claude Code 的安装方法、模型切换命令、插件生态与第三方中转配置经验。"
 permalink: /Cards/Claude Code.md
 created: 2025-04-17
 modified: 2025-11-13

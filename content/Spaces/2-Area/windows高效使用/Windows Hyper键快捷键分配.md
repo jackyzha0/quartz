@@ -2,6 +2,7 @@
 publish: true
 permalink: /Spaces/2-Area/windows高效使用/Windows Hyper键快捷键分配.md
 title: Windows Hyper键快捷键分配
+description: "记录 Windows 下从 MyKeyMap、AHK 迁移至 PowerToys 映射 Hyper 键方案。"
 created: 2024-11-21
 modified: 2026-05-01
 published: 2026-08-01T11:57:46.286Z

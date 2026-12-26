@@ -5,6 +5,7 @@ aliases:
   - AI 知识管理工作流
   - AI-native 知识管理核心工作流
 title: AI + 知识管理核心工作流
+description: "详解本库面向人类与 AI 协作的 Capture 到 Review 六步核心知识管理工作流与分工表。"
 created: 2026-05-31
 modified: 2026-05-31
 published: 2026-05-31T13:38:18.993Z

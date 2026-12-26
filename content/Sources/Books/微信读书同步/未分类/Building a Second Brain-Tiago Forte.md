@@ -2,6 +2,7 @@
 publish: true
 permalink: /Sources/Books/微信读书同步/未分类/Building a Second Brain-Tiago Forte.md
 title: Building a Second Brain-Tiago Forte
+description: "Tiago Forte《Building a Second Brain》微信读书英文原版划线与摘录。"
 created: 2022-08-09
 modified: 2023-03-14
 published: 2026-06-06T17:00:29.281Z

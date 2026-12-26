@@ -1,5 +1,6 @@
 ---
 publish: true
+description: "Cubox 同步收藏 ChrAlpha 博文，剖析低质搬运“内容农场”污染 Google 搜索结果的现象。"
 permalink: /Sources/CuboxSync/「内容农场」属实在玷污 Google 搜索结果 - ChrAlpha's Blog-2022-05-31.md
 created: 2025-03-28T15:56:57.625Z
 modified: 2026-05-15T17:30:28.326Z

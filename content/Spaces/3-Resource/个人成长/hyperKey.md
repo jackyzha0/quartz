@@ -2,6 +2,7 @@
 publish: true
 permalink: /Spaces/3-Resource/个人成长/hyperKey.md
 title: hyperKey
+description: "对比 Raycast、BTT 与 Karabiner 在 macOS 配置 Hyperkey 的稳定性。"
 created: 2024-10-23
 modified: 2025-06-18
 published: 2026-08-01T11:57:45.589Z

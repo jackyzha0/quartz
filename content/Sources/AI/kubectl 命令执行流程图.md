@@ -2,6 +2,7 @@
 publish: true
 permalink: /Sources/AI/kubectl 命令执行流程图.md
 title: kubectl 命令执行流程图
+description: "通过整体架构图与执行时序图拆解 kubectl 典型命令在 Kubernetes 控制面与数据面间的流转。"
 created: 2025-01-28
 modified: 2025-01-28
 published: 2026-08-04T14:33:52.775Z

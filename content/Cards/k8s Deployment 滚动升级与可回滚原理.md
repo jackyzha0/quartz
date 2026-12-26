@@ -2,6 +2,7 @@
 publish: true
 permalink: /Cards/k8s Deployment 滚动升级与可回滚原理.md
 title: k8s Deployment 滚动升级与可回滚原理
+description: "用 Mermaid 流程图解析 K8s Deployment 摘流、拉新、切流与回滚的完整升级机制。"
 created: 2025-12-11
 modified: 2025-12-11
 published: 2026-05-15T17:35:23.433Z

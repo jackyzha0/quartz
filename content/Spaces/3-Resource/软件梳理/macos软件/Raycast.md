@@ -2,6 +2,7 @@
 publish: true
 permalink: /Spaces/3-Resource/软件梳理/macos软件/Raycast.md
 title: Raycast
+description: "收录对 macOS 启动器 Raycast “隐于无形、尊重用户时间”设计哲学的深度评价摘译。"
 created: 2022-12-17
 modified: 2025-08-30
 published: 2026-08-23T13:03:46.773Z

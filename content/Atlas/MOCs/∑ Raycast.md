@@ -4,6 +4,7 @@ permalink: /Atlas/MOCs/∑ Raycast.md
 aliases:
   - Raycast MOC
 title: ∑ Raycast
+description: "macOS 效率启动器 Raycast 主题索引，汇总命令中心、快捷脚本工作流与相关阅读地图。"
 created: 2025-07-07
 modified: 2026-05-02
 published: 2026-08-23T12:51:57.443Z

@@ -2,6 +2,7 @@
 publish: true
 permalink: /Spaces/2-Area/思维工具与模块/用efforts而非projects思维，去发展自己的想法.md
 title: 用efforts而非projects思维，去发展自己的想法
+description: "区分有工期的 Projects 思维与适合长期成长的 Efforts 思维，及在 ACCESS 中的体现。"
 created: 2023-02-18
 modified: 2023-03-14
 published: 2026-05-15T17:30:27.335Z

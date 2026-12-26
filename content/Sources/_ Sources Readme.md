@@ -5,6 +5,7 @@ aliases:
   - Sources Readme
   - 来源说明
 title: About Sources
+description: "说明 ACCESS 架构下 Sources 文献库各子目录分工，含 AI、文章、书籍与剪藏。"
 created: 2022-06-22
 modified: 2026-08-10
 published: 2026-08-23T13:55:49.180Z

@@ -2,6 +2,7 @@
 publish: true
 permalink: /Atlas/_ Atlas Readme.md
 title: About Atlas
+description: "说明 Atlas 知识图谱层定位与子目录分工，含 Bases、Canvas、MOCs 与编译层。"
 created: 2022-06-23
 modified: 2026-05-04
 published: 2026-06-30T17:32:50.005Z

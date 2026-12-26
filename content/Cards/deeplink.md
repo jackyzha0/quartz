@@ -2,6 +2,7 @@
 publish: true
 permalink: /Cards/deeplink.md
 title: deeplink
+description: "介绍通过全局唯一 URI 直接定位应用内特定文字、批注或文件的 Deeplink 泛在链接特性。"
 created: 2022-06-09
 modified: 2023-03-14
 published: 2026-05-15T17:30:27.119Z

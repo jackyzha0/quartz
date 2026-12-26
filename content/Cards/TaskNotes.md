@@ -1,5 +1,6 @@
 ---
 publish: true
+description: "评测 Obsidian TaskNotes 插件作为书签超集与任务管理视图的使用体验及日历订阅。"
 permalink: /Cards/TaskNotes.md
 aliases:
   - tasknotes

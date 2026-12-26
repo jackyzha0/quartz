@@ -1,5 +1,6 @@
 ---
 publish: true
+description: "实测一句话指令让 Claude 4.1 Opus 生成复杂 Obsidian Canvas 看板的效果。"
 permalink: /Spaces/1-Project/2025下半年小红书探索/测一下claude 4.1 opus的『出图』能力.md
 created: 2025-08-06
 modified: 2025-08-06

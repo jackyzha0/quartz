@@ -5,6 +5,7 @@ aliases:
   - oldwinterの数字花园
   - oldwinter 数字花园
 title: README
+description: "oldwinter 开源数字花园总览，介绍 v3 AI-native 个人知识操作系统架构与快速开始。"
 created: 2022-08-06
 modified: 2026-05-05
 published: 2026-08-04T13:41:54.435Z

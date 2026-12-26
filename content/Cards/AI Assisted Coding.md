@@ -2,6 +2,7 @@
 publish: true
 permalink: /Cards/AI Assisted Coding.md
 title: AI Assisted Coding
+description: "解读 Karpathy 的 AI Assisted Coding 理念，强调人工深度审查而非全交 Agent。"
 created: 2025-04-25
 modified: 2025-04-25
 published: 2026-08-23T12:51:57.847Z

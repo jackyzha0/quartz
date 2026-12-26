@@ -2,6 +2,7 @@
 publish: true
 permalink: /Cards/kiro.md
 title: kiro
+description: "记录 AI IDE 新秀 Kiro 的官网入口与初步产品观察，作为 Cursor 竞品持续关注。"
 created: 2025-07-15
 modified: 2025-07-15
 published: 2026-08-04T14:33:52.723Z

@@ -4,6 +4,7 @@ permalink: /Cards/RPE.md
 aliases:
   - 主观疲劳等级
 title: RPE
+description: "介绍主观运动强度量表 RPE 的起源与 10 分制改良标准，辅助评估日常训练强度。"
 created: 2022-10-17
 modified: 2023-03-14
 published: 2026-05-15T17:30:27.132Z

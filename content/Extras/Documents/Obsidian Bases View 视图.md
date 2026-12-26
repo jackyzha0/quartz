@@ -1,5 +1,6 @@
 ---
 publish: true
+description: "整理 Obsidian Bases 视图（Views）官方文档，说明多视图展示、排序与筛选配置方式。"
 permalink: /Extras/Documents/Obsidian Bases View 视图.md
 created: 2025-07-25
 modified: 2025-08-19

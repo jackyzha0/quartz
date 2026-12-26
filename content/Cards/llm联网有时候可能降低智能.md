@@ -1,5 +1,6 @@
 ---
 publish: true
+description: "分析非实时问题场景下开启联网搜索反而可能引入低质噪音、降低大模型推理质量的原因。"
 permalink: /Cards/llm联网有时候可能降低智能.md
 created: 2025-07-06
 modified: 2025-07-11

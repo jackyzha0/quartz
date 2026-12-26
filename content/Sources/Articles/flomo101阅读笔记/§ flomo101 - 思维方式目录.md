@@ -2,6 +2,7 @@
 publish: true
 permalink: /Sources/Articles/flomo101阅读笔记/§ flomo101 - 思维方式目录.md
 title: § flomo101 - 思维方式目录
+description: "收录 flomo 101 官方思维方式目录导览，探讨如何借助轻巧记录培养更好的个人思考方式。"
 created: 2022-07-20
 modified: 2023-03-14
 published: 2026-05-15T17:30:28.451Z

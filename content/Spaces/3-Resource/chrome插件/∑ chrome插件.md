@@ -5,6 +5,7 @@ aliases:
   - Chrome 插件
   - chrome 插件
 title: chrome必装插件
+description: "精选必装 Chrome 浏览器扩展清单，涵盖油猴脚本、uBlock Origin、沉浸式翻译与剪藏工具。"
 created: 2022-06-09
 modified: 2025-07-25
 published: 2026-08-04T14:33:52.906Z

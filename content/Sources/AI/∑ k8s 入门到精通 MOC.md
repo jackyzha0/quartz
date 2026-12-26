@@ -2,6 +2,7 @@
 publish: true
 permalink: /Sources/AI/∑ k8s 入门到精通 MOC.md
 title: ∑ k8s 入门到精通 MOC
+description: "Kubernetes 从入门到精通系统学习索引，涵盖集群安装、核心组件、网络存储、安全与运维调试。"
 created: 2025-06-20
 modified: 2025-06-20
 published: 2026-08-04T14:33:52.776Z

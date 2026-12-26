@@ -2,6 +2,7 @@
 publish: true
 permalink: /Cards/我因为 Linux 失去了我的妻子.md
 title: 我因为 Linux 失去了我的妻子
+description: "收录“我因为 Linux 失去了我的妻子”极客梗图与仿写提示词灵感素材。"
 created: 2025-07-08
 modified: 2025-07-08
 published: 2026-08-23T13:39:35.104Z

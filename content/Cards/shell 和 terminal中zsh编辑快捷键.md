@@ -2,6 +2,7 @@
 publish: true
 permalink: /Cards/shell 和 terminal中zsh编辑快捷键.md
 title: terminal中zsh编辑快捷键
+description: "汇总 Shell 与终端 Zsh 下光标移动、删词、清行与历史搜索等高频编辑快捷键速查表。"
 created: 2022-06-15
 modified: 2024-11-21
 published: 2026-05-15T17:30:26.808Z

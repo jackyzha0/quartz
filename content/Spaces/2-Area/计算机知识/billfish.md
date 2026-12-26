@@ -1,5 +1,6 @@
 ---
 publish: true
+description: "记录素材管理软件 Billfish 已停更弃用的近况及转向开源替代方案的备忘。"
 permalink: /Spaces/2-Area/计算机知识/billfish.md
 created: 2025-07-10
 modified: 2025-07-10

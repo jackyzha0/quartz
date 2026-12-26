@@ -2,6 +2,7 @@
 publish: true
 permalink: /Spaces/3-Resource/chrome插件/youtube英文视频如何看，工具推荐.md
 title: youtube英文视频如何看，工具推荐
+description: "推荐观看英文 YouTube 视频的两款 AI 浏览器插件：沉浸式翻译双语字幕与 HARPA AI 一键总结。"
 created: 2025-07-29T15:04:28.719Z
 modified: 2026-08-01T11:57:46.317Z
 published: 2026-08-01T11:57:46.317Z

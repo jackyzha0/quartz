@@ -2,6 +2,7 @@
 publish: true
 permalink: /Atlas/Canvas/candy/canvas candy.md
 title: canvas candy
+description: "介绍开源 CSS 方案 Obsidian Canvas Candy 的界面增强用法及无边框图片配置技巧。"
 created: 2025-06-23
 modified: 2025-08-27
 published: 2026-08-23T12:51:57.442Z

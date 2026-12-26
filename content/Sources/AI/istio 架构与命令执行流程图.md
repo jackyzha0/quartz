@@ -2,6 +2,7 @@
 publish: true
 permalink: /Sources/AI/istio 架构与命令执行流程图.md
 title: Istio 架构与命令执行流程图
+description: "以 Mermaid 架构图与时序图详述 Istio 服务网格架构及 istioctl 命令在组件间的执行流程。"
 created: 2025-01-28
 modified: 2025-01-28
 published: 2026-08-04T14:33:52.775Z

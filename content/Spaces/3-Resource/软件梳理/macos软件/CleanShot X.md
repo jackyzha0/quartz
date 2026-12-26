@@ -2,6 +2,7 @@
 publish: true
 permalink: /Spaces/3-Resource/软件梳理/macos软件/CleanShot X.md
 title: CleanShot X
+description: "分享 CleanShot X 空格切换区域/窗口、开启 Freeze 截取浮窗等 macOS 截图技巧。"
 created: 2025-04-03
 modified: 2025-07-26
 published: 2026-08-01T11:57:45.403Z

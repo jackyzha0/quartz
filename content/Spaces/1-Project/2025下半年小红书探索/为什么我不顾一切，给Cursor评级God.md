@@ -2,6 +2,7 @@
 publish: true
 permalink: /Spaces/1-Project/2025下半年小红书探索/为什么我不顾一切，给Cursor评级God.md
 title: 为什么我不顾一切，给Cursor评级God
+description: "小红书图文素材记录，以可视化配图展示 Obsidian 与 Cursor 联用的高阶 AI 工作流。"
 created: 2025-07-21
 modified: 2025-07-21
 published: 2026-08-04T14:33:52.823Z

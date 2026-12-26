@@ -2,6 +2,7 @@
 publish: true
 permalink: /Spaces/1-Project/_ Project Readme.md
 title: About Project
+description: "说明 Spaces/1-Project 项目目录用途，聚焦短中期明确目标、可执行任务分解与闭环复盘。"
 created: 2025-04-09
 modified: 2025-06-27
 published: 2026-05-15T17:30:27.895Z

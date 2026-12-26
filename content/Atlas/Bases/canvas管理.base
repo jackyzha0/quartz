@@ -1,6 +1,5 @@
 filters:
   and:
-    - '!file.path.contains("ingtube")'
     - file.ext == "canvas"
 views:
   - type: table

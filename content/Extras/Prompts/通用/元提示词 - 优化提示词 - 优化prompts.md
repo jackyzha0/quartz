@@ -1,5 +1,6 @@
 ---
 publish: true
+description: "提供可将非结构化需求重构成高质量结构化 LLM 提示词的 AI 提示策略优化师元提示词。"
 permalink: /Extras/Prompts/通用/元提示词 - 优化提示词 - 优化prompts.md
 created: 2025-06-26
 modified: 2025-08-27

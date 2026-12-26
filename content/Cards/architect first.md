@@ -2,6 +2,7 @@
 publish: true
 permalink: /Cards/architect first.md
 title: architect first
+description: "对比自上而下的结构优先（Architect First）与日常自下而上离散积累的笔记组织思路。"
 created: 2025-07-09
 modified: 2025-07-09
 published: 2026-08-04T14:33:52.710Z

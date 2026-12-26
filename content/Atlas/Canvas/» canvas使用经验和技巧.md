@@ -2,6 +2,7 @@
 publish: true
 permalink: /Atlas/Canvas/» canvas使用经验和技巧.md
 title: » canvas使用经验
+description: "总结 Obsidian Canvas 实战使用原则、思维导图式起终点布局方法与常见缺陷提醒。"
 created: 2023-02-27
 modified: 2025-08-19
 published: 2026-05-15T17:30:29.088Z

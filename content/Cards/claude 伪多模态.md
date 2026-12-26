@@ -1,5 +1,6 @@
 ---
 publish: true
+description: "探讨利用大模型生成 Mermaid、Canvas 等纯文本语法再渲染为可视化图表的伪多模态实践。"
 permalink: /Cards/claude 伪多模态.md
 created: 2024-10-30
 modified: 2024-10-30

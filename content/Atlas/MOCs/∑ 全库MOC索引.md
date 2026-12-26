@@ -5,6 +5,7 @@ aliases:
   - MOC of MOCs
   - 所有MOC汇总
 title: 全库MOC索引
+description: "oldwinter 数字花园全库 MOC 索引，涵盖技术开发、效率工具、思维成长、内容创作与生活系统。"
 created: 2025-12-26
 modified: 2026-06-06
 published: 2026-06-30T17:47:29.279Z
@@ -300,7 +301,6 @@ published: 2026-06-30T17:47:29.279Z
 
 ### 工作相关
 
-- [[∑ ingtube]] - 映兔
 - [[∑ huawei]] - 华为
 - [[∑ 2025下半年看看新机会]] - 求职
 - [[∑ 个人简历]] - 简历

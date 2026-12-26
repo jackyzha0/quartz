@@ -4,6 +4,7 @@ permalink: /Cards/claude code 第三方中转站.md
 aliases:
   - anyrouter
 title: claude code 第三方中转站
+description: "记录 Claude Code 第三方 API 中转站入口及环境变量配置命令参考。"
 created: 2025-07-06
 modified: 2025-08-01
 published: 2026-08-04T14:33:52.714Z

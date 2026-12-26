@@ -4,6 +4,7 @@ permalink: /Spaces/2-Area/计算机知识/Elasticsearch/ES-模型-索引文档�
 aliases:
   - ES-模型-索引文档与历史Type概念
 title: ES-模型-索引文档与历史Type概念
+description: "澄清 Elasticsearch 索引、文档、元字段与 Type 演进，辨析其与传统数据库的差异。"
 created: 2026-05-02
 modified: 2026-05-02
 published: 2026-05-11T17:25:27.786Z

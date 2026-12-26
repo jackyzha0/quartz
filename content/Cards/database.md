@@ -1,5 +1,6 @@
 ---
 publish: true
+description: "解读现代笔记软件中类似多维表格的 Database 概念，强调单元格具备数据与流程魔法块能力。"
 permalink: /Cards/database.md
 aliases:
   - 多维表格

@@ -4,6 +4,7 @@ permalink: /Extras/Prompts/通用/CFF法则 - 夸奖别人的方法.md
 aliases:
   - CFF
 title: CFF法则 - 夸奖别人的方法
+description: "介绍基于真诚、对比（Compare）、事实（Fact）与感受（Feeling）的高情商夸奖技巧及示例。"
 created: 2022-08-14
 modified: 2024-05-30
 published: 2026-05-15T17:30:29.169Z

@@ -2,6 +2,7 @@
 publish: true
 permalink: /Spaces/2-Area/知识管理/PKM 的指导性原则 from lyt.md
 title: PKM 的指导性原则 from lyt
+description: "整理 LYT 框架提出的个人知识管理九大指导性价值与原则，强调面向未来、检索力与知识复利。"
 created: 2022-06-19
 modified: 2023-03-14
 published: 2026-05-15T17:30:27.387Z

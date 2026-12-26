@@ -2,6 +2,7 @@
 publish: true
 permalink: /Spaces/2-Area/计算机知识/Elasticsearch/ES-基础-学习路径与知识地图.md
 title: ES-基础-学习路径与知识地图
+description: "Elasticsearch 从入门到精通文字版路线说明，涵盖 11 个阶段概览、角色推荐路径与三件套用法。"
 created: 2026-08-01
 modified: 2026-08-01
 published: 2026-08-04T14:33:52.893Z

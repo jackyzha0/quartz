@@ -4,6 +4,7 @@ permalink: /Spaces/3-Resource/软件梳理/macos软件/Cubox.md
 aliases:
   - cubox-sync
 title: Cubox
+description: "评价 Cubox 浏览器剪藏插件多端能力，并对比其与 Raindrop 在文章剪藏和稍后读上的分工。"
 created: 2022-06-17
 modified: 2025-07-25
 published: 2026-05-24T06:30:49.916Z

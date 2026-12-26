@@ -2,6 +2,7 @@
 publish: true
 permalink: /Spaces/2-Area/运动健康/HIIT，持续有氧各自有什么优势.md
 title: HIIT，持续有氧各自有什么优势
+description: "对比高强度间歇训练（HIIT）与持续稳定有氧在减内脏脂肪、提升心肺能力与降血压上的各自优势。"
 created: 2023-02-23
 modified: 2023-03-14
 published: 2026-05-15T17:30:27.181Z

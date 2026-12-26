@@ -2,6 +2,7 @@
 publish: true
 permalink: /Cards/先鉴定你的做笔记风格和工作类型，再选一款app上车.md
 title: 先鉴定你的做笔记风格和工作类型，再选一款app上车
+description: "收录按工作类型与图书馆员、园丁、建筑师风格挑选笔记软件与生产力系统的视频参考。"
 created: 2022-09-21
 modified: 2025-07-10
 published: 2026-08-04T14:33:52.743Z

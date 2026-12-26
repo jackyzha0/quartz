@@ -2,6 +2,7 @@
 publish: true
 permalink: /Cards/inline fields.md
 title: inline fields
+description: "介绍 Dataview 行内字段 key:: value 的用法及用于支持可点击双链结构的个人实践。"
 created: 2022-06-30
 modified: 2023-03-14
 published: 2026-08-04T14:33:52.722Z

@@ -2,6 +2,7 @@
 publish: true
 permalink: /Cards/本库如何免费发布至web.md
 title: 本库如何免费发布至web
+description: "阐述公开分享思考成果以获取正负反馈的价值，并指向 Obsidian 免费发布至 Web 教程。"
 created: 2022-07-11
 modified: 2023-03-14
 published: 2026-05-15T17:30:27.115Z

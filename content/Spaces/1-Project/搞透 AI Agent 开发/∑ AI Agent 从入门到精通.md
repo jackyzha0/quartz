@@ -5,6 +5,7 @@ aliases:
   - AI Agent 从入门到精通
   - 搞透 AI Agent 开发
 title: ∑ AI Agent 从入门到精通
+description: "AI Agent 专题入口，衔接 roadmap.sh 路线及 LLM Wiki 工具链与编排主线。"
 created: 2025-05-06
 modified: 2026-05-17
 published: 2026-08-23T13:03:42.512Z

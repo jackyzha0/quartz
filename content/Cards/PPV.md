@@ -2,6 +2,7 @@
 publish: true
 permalink: /Cards/PPV.md
 title: PPV
+description: "介绍 Notion 人生经营系统 PPV（支柱、管道与知识库）及其与 PARA、GTD 的结合。"
 created: 2022-06-22
 modified: 2023-03-19
 published: 2026-08-04T14:33:52.705Z

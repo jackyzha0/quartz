@@ -2,6 +2,7 @@
 publish: true
 permalink: /🍀 花园导览/🧰 本库指南/Tutorials/§ 本库obsidian使用说明书.md
 title: § 本库obsidian使用说明书
+description: "面向本库使用者的 Obsidian 说明书总纲，串联入门路线、主题、快捷键、插件与 ACCESS 工作流。"
 created: 2022-08-05
 modified: 2025-07-09
 published: 2026-05-15T17:35:26.670Z

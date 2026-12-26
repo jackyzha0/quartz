@@ -2,6 +2,7 @@
 publish: true
 permalink: /🍀 花园导览/🧰 本库指南/Tutorials/» 本库tutorial编写工作流.md
 title: » 本库tutorial编写工作流
+description: "记录编写本库教程前的受众反思提问与从说明书取材、实操验证、淘汰过时流程的写作步骤。"
 created: 2022-08-07
 modified: 2023-03-14
 published: 2026-05-15T17:30:28.699Z

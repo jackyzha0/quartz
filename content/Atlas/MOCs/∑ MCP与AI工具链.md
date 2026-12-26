@@ -5,6 +5,7 @@ aliases:
   - MCP MOC
   - AI工具链
 title: MCP与AI工具链
+description: "汇总 MCP 协议与 AI 工具链配置技巧、最佳实践及对应的 LLM Wiki 阅读地图入口。"
 created: 2025-12-26
 modified: 2025-12-26
 published: 2026-08-04T14:33:52.676Z

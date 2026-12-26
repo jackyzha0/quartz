@@ -1,5 +1,6 @@
 ---
 publish: true
+description: "解读产品市场契合度（PMF）核心定义及红杉资本 Hair on Fire 等三种 PMF 框架。"
 permalink: /Cards/PMF.md
 aliases:
   - Product-Market Fit

@@ -2,6 +2,7 @@
 publish: true
 permalink: /Atlas/Draws/+ Draws Readme.md
 title: Draws
+description: "说明 Atlas/Draws 绘图目录结构与用途，含 Canvas、Excalidraw 源文件与导出图。"
 created: 2026-08-23T12:51:57.443Z
 modified: 2026-08-23T12:51:57.443Z
 published: 2026-08-23T12:51:57.443Z

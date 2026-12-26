@@ -2,6 +2,7 @@
 publish: true
 permalink: /Spaces/3-Resource/chrome插件/obsidian web clipper.md
 title: obsidian web clipper
+description: "评价 Obsidian Web Clipper 面对图片防盗链的短板，对比 Cubox 适用场景并附配置参考。"
 created: 2025-04-04
 modified: 2026-04-20
 published: 2026-08-01T11:57:46.184Z

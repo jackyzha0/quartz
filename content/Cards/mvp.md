@@ -1,5 +1,6 @@
 ---
 publish: true
+description: "结合《精益创业》阐释 MVP 最小可行产品与马克·安德森提出的 PMF 痛点验证关系。"
 permalink: /Cards/mvp.md
 aliases:
   - 最小可行性版本

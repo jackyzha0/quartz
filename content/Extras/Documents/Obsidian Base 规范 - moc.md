@@ -2,6 +2,7 @@
 publish: true
 permalink: /Extras/Documents/Obsidian Base 规范 - moc.md
 title: Obsidian Base 规范 - moc
+description: "梳理 Obsidian 1.9 核心插件 Bases 的版本更新记录、基础概念与官方规范入口。"
 created: 2025-07-25
 modified: 2025-08-19
 published: 2026-08-04T14:33:52.768Z

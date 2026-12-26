@@ -2,6 +2,7 @@
 publish: true
 permalink: /Cards/action first.md
 title: action first
+description: "阐释带有任务清单属性的 Action First 笔记理念及其与 PARA 行动导向系统的联系。"
 created: 2025-07-09
 modified: 2025-07-09
 published: 2026-08-04T14:33:52.709Z

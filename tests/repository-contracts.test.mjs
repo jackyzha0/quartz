@@ -12,6 +12,14 @@ test("build-and-test CI job is not restricted to the upstream Quartz repository"
     /npm ci --prefix local-plugins\/theme-switcher/,
     "CI must install the local plugin's locked test dependencies",
   )
+  assert.match(buildJob, /timeout-minutes:\s*\d+/, "CI build job must declare timeout-minutes")
+  assert.match(buildJob, /ubuntu-latest/, "CI matrix must keep ubuntu-latest")
+  assert.match(buildJob, /windows-latest/, "CI matrix must keep windows-latest")
+  assert.doesNotMatch(
+    buildJob,
+    /macos-latest/,
+    "CI push/PR matrix should not stall on macos-latest runner capacity",
+  )
 })
 
 test("format checks exclude authored content and generated plugin bundles", () => {

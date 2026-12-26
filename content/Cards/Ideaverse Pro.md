@@ -1,5 +1,6 @@
 ---
 publish: true
+description: "记录 Nick Milo 的 Obsidian 体系课 Ideaverse Pro 官网入口与相关资源参考。"
 permalink: /Cards/Ideaverse Pro.md
 created: 2025-06-15
 modified: 2025-07-09

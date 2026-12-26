@@ -1,5 +1,6 @@
 ---
 publish: true
+description: "分享用于 Cherry Studio 的地道口语化中文翻译系统提示词模板，消除机器翻译腔。"
 permalink: /Cards/cherry studio 翻译提示词.md
 created: 2025-05-06
 modified: 2025-05-06

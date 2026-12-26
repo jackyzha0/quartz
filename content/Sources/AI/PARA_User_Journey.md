@@ -2,6 +2,7 @@
 publish: true
 permalink: /Sources/AI/PARA_User_Journey.md
 title: PARA 管理流程详细工作流
+description: "用 Mermaid 决策树流程图详细拆解新信息进入收件箱后如何按 PARA 分类归档的完整工作流。"
 created: 2025-01-27
 modified: 2025-01-27
 published: 2026-08-04T14:33:52.773Z

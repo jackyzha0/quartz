@@ -2,6 +2,7 @@
 publish: true
 permalink: /Spaces/2-Area/数字花园建设与维护/» Daily notes工作流.md
 title: » Daily notes工作流
+description: "分享以 Daily Note 作为收件箱和工作台、汇聚移动端闪念并定期整理沉淀至永久笔记的流程。"
 created: 2022-06-09
 modified: 2025-07-05
 published: 2026-08-04T14:33:52.885Z

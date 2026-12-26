@@ -2,6 +2,7 @@
 publish: true
 permalink: /Spaces/2-Area/云服务和部署/Cloudflare Worker.md
 title: Cloudflare Worker
+description: "简述 Cloudflare Worker 依托全球边缘节点运行 JS、处理请求与无服务器部署原理。"
 created: 2023-03-04
 modified: 2023-03-14
 published: 2026-05-15T17:30:27.217Z
