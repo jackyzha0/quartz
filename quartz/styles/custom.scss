@@ -133,3 +133,23 @@ footer {
   min-width: 280px; // 从默认宽度增加到280px
   max-width: 320px; // 设置最大宽度
 }
+
+// 暂未公开的内部双链优雅降级样式（兼容全套亮/暗主题变量）
+.unpublished-link {
+  color: color-mix(in srgb, var(--darkgray) 78%, var(--gray));
+  background-color: color-mix(in srgb, var(--lightgray) 45%, transparent);
+  border-bottom: 1px dashed color-mix(in srgb, var(--gray) 60%, transparent);
+  border-radius: 3px;
+  padding: 0 0.18em;
+  cursor: help;
+  text-decoration: none;
+  font-weight: inherit;
+  transition:
+    background-color 0.15s ease,
+    border-color 0.15s ease;
+
+  &:hover {
+    background-color: color-mix(in srgb, var(--lightgray) 70%, transparent);
+    border-bottom-color: var(--gray);
+  }
+}

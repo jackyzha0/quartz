@@ -1,6 +1,7 @@
 import { spawnSync } from "node:child_process"
 import { cpSync, existsSync, mkdtempSync, renameSync, rmSync } from "node:fs"
 import { join } from "node:path"
+import { degradeUnresolvedLinks } from "./degrade-unresolved-links.mjs"
 import { checkSource } from "./prepublish-guard.mjs"
 
 // Keep the Syncer export untouched. Netlify, Pages and local builds need the
@@ -21,7 +22,15 @@ try {
     ["--no-deprecation", "quartz/bootstrap-cli.mjs", "build", "-d", stage],
     { stdio: "inherit" },
   )
-  process.exitCode = status ?? 1
+  if (status !== 0) {
+    process.exitCode = status ?? 1
+  } else {
+    const degraded = degradeUnresolvedLinks("public")
+    console.log(
+      `Degraded ${degraded.degradedLinks} unresolved internal links across ${degraded.filesModified} HTML files, restored ${degraded.fixedValidBrokenLinks} valid links, cleaned ${degraded.deadIndexLinksRemoved} dead contentIndex links`,
+    )
+    process.exitCode = 0
+  }
 } finally {
   rmSync(stage, { recursive: true, force: true })
 }

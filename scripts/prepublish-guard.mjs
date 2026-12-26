@@ -3,6 +3,7 @@ import { basename, join, posix } from "node:path"
 import { fileURLToPath } from "node:url"
 import { slugifyFilePath } from "@quartz-community/utils"
 import { parse } from "yaml"
+import { findBrokenInternalLinks, findDeadContentIndexLinks } from "./degrade-unresolved-links.mjs"
 
 const DEFAULT_ALLOWLIST_PATH = fileURLToPath(new URL("./canvas-allowlist.json", import.meta.url))
 
@@ -388,8 +389,8 @@ export function checkOutput(root = "public", options = {}) {
   const index = JSON.parse(readFileSync(join(root, indexFile), "utf8"))
   const entries = checkIndex(index, { allowlist: allowlist.rawPaths })
   if (!index.index || !files.includes("index.html")) fail("missing garden homepage")
-  const emitted = new Set(files.map((path) => path.replaceAll("\\", "/")))
-  if (Object.keys(index).some((slug) => !emitted.has(slug + ".html")))
+  const emitted = new Set(files.map((path) => path.replaceAll("\\", "/").normalize("NFC")))
+  if (Object.keys(index).some((slug) => !emitted.has(slug.normalize("NFC") + ".html")))
     fail("indexed page missing from output")
   let canvasPages = 0
   for (const file of files) {
@@ -402,6 +403,9 @@ export function checkOutput(root = "public", options = {}) {
       checkText(text, allowlist, file)
     }
   }
+  if (findDeadContentIndexLinks(index, emitted).length > 0)
+    fail("dead internal link in content index")
+  if (findBrokenInternalLinks(root, emitted).length > 0) fail("broken internal link")
   return { files: files.length, entries, canvasPages }
 }
 
