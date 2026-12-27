@@ -165,7 +165,7 @@ describe("metric-adjusted fallback fonts", () => {
       /--bodyFont: "Source Sans Pro", "Source Sans Pro Fallback", sans-serif;/,
     )
     assert.match(css("googleFonts"), /@font-face \{\n {2}font-family: "Schibsted Grotesk Fallback"/)
-    assert.match(css("local"), /--bodyFont: Source Sans Pro;/)
+    assert.match(css("local"), /--bodyFont: "Source Sans Pro";/)
     assert.doesNotMatch(css("local"), /@font-face|Fallback/)
   })
 })
