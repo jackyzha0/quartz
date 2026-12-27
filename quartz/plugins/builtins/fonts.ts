@@ -148,6 +148,13 @@ export function resolveFontSpecs(options: FontsConfig, typography: ConfiguredTyp
 
 const fontName = (spec: FontSpecification) => (typeof spec === "string" ? spec : spec.name)
 
+/** Quote a single family name while leaving CSS fallback stacks and quoted values intact. */
+const cssFontFamily = (value: string) => {
+  const trimmed = value.trim()
+  if (trimmed.includes(",") || !/\s/.test(trimmed) || /^(['"]).*\1$/.test(trimmed)) return value
+  return `"${trimmed.replaceAll("\\", "\\\\").replaceAll('"', '\\"')}"`
+}
+
 // ---- Google Fonts --------------------------------------------------------------
 
 interface MergedFont {
@@ -326,13 +333,13 @@ export function buildLayeredCSS(fonts: ResolvedFonts, options: FontsConfig, them
   return [
     "@layer quartz-fonts {",
     "  :root {",
-    `    --titleFont: ${fonts.title};`,
-    `    --bodyFont: ${fonts.body};`,
-    `    --headerFont: ${fonts.header};`,
-    `    --codeFont: ${fonts.code};`,
+    `    --titleFont: ${cssFontFamily(fonts.title)};`,
+    `    --bodyFont: ${cssFontFamily(fonts.body)};`,
+    `    --headerFont: ${cssFontFamily(fonts.header)};`,
+    `    --codeFont: ${cssFontFamily(fonts.code)};`,
     ...obsidianVars
       .filter(([, , key]) => !themeActive || isExplicit(options, key))
-      .map(([name, value]) => `    ${name}: ${value};`),
+      .map(([name, value]) => `    ${name}: ${cssFontFamily(value)};`),
     "  }",
     "}",
   ].join("\n")
@@ -362,10 +369,10 @@ export function buildUnlayeredCSS(
   themeActive: boolean,
 ) {
   const rules = HEADING_LEVELS.filter((l) => !themeActive || isExplicit(options, l)).map(
-    (l) => `${l} { font-family: ${fonts[l]}; }`,
+    (l) => `${l} { font-family: ${cssFontFamily(fonts[l])}; }`,
   )
   const overrides = OBSIDIAN_OVERRIDES.filter(([, key]) => options[key] !== undefined).map(
-    ([name, key]) => `  ${name}: ${fonts[key]};`,
+    ([name, key]) => `  ${name}: ${cssFontFamily(fonts[key])};`,
   )
   if (overrides.length > 0) rules.push(["html body {", ...overrides, "}"].join("\n"))
   return rules.join("\n")
