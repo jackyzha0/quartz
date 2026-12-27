@@ -1202,7 +1202,7 @@ describe("fonts built-in", () => {
       const opts = { body: "Lora", code: "Fira Code" }
       const css = buildUnlayeredCSS(resolveFonts(opts, {}), opts, true)
       assert.match(css, /html body \{[^}]*--font-text-override: Lora;/)
-      assert.match(css, /html body \{[^}]*--font-monospace-override: Fira Code;/)
+      assert.match(css, /html body \{[^}]*--font-monospace-override: "Fira Code";/)
       assert.doesNotMatch(css, /--font-interface-override/)
       // a theme with themeFonts: false registers no fonts, but still reads the overrides
       assert.match(
