@@ -140,6 +140,9 @@ function extractPluginName(source: PluginSource): string {
     const match = url.match(/\/([^/]+?)(?:\.git)?(?:#|$)/)
     return match?.[1] ?? source
   }
+  if (/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+(#.+)?$/.test(source) && !source.startsWith(".")) {
+    return source.split("#")[0].split("/")[1]
+  }
   return source
 }
 
