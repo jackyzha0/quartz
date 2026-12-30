@@ -139,6 +139,12 @@ npx quartz build --serve --host 127.0.0.1 --remoteDevHost 127.0.0.1
 
 `--host` sets where both servers listen. The browser still connects to `localhost` for hot reload unless you set `--remoteDevHost`.
 
+For IPv6, use the bare address for `--host` and include brackets for `--remoteDevHost` because it forms part of the WebSocket URL.
+
+```shell
+npx quartz build --serve --host ::1 --remoteDevHost "[::1]"
+```
+
 ### Hot Reloading
 
 When running with `--serve`, Quartz automatically enables `--watch`. It uses a WebSocket connection (on the port specified by `--wsPort`) to notify your browser when a file has changed. The browser will then automatically refresh to show the latest version of your content.

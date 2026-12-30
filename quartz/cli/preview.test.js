@@ -1,7 +1,6 @@
 import test, { after } from "node:test"
 import assert from "node:assert"
 import { registerHooks } from "node:module"
-import { once } from "events"
 import http from "http"
 import yargs from "yargs"
 import { BuildArgv } from "./args.js"
@@ -23,14 +22,15 @@ const parse = (...args) => yargs(args).options(BuildArgv).strict().parseSync()
 
 test("--host binds both preview servers independently of --remoteDevHost", async (t) => {
   const createServer = t.mock.method(http, "createServer")
+  t.after(() => {
+    for (const { result: server } of createServer.mock.calls) server.close()
+  })
   const argv = parse("--serve", "--host", "127.0.0.1", "--remoteDevHost", "example.org")
   await handleBuild({ ...argv, port: 0, wsPort: 0, concurrency: 1 })
 
   const addresses = {}
   for (const { result: server } of createServer.mock.calls) {
-    t.after(() => server.close())
-    if (!server.listening) await once(server, "listening")
-    addresses[server.listenerCount("upgrade") ? "ws" : "http"] = server.address().address
+    addresses[server.listenerCount("upgrade") ? "ws" : "http"] = server.address()?.address
   }
   assert.deepStrictEqual(addresses, { http: "127.0.0.1", ws: "127.0.0.1" })
 })
