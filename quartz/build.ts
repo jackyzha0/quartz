@@ -390,8 +390,8 @@ async function rebuild(changes: ChangeEvent[], clientRefresh: () => void, buildD
   const buildId = randomIdNonSecure()
   ctx.buildId = buildId
   buildData.lastBuildMs = new Date().getTime()
-  const numChangesInBuild = changes.length
   const release = await mut.acquire()
+  const numChangesInBuild = changes.length
   try {
     // if there's another build after us, release and let them do it
     if (ctx.buildId !== buildId) {
