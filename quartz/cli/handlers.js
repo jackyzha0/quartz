@@ -10,6 +10,8 @@ import chokidar from "chokidar"
 import prettyBytes from "pretty-bytes"
 import { execSync, spawnSync } from "child_process"
 import { pathToFileURL } from "url"
+import { once } from "events"
+import { isIPv6 } from "net"
 import http from "http"
 import serveHandler from "serve-handler"
 import { WebSocketServer } from "ws"
@@ -323,6 +325,11 @@ See the [documentation](https://quartz.jzhao.xyz) for how to get started.
 `)
 }
 
+export function listenForPreview(server, { host, port, wsPort }) {
+  server.listen(port, host)
+  return new WebSocketServer({ port: wsPort, host })
+}
+
 /**
  * Handles `npx quartz build`
  * @param {*} argv arguments for `build`
@@ -331,6 +338,14 @@ export async function handleBuild(argv) {
   if (argv.concurrency !== undefined && argv.concurrency < 1) {
     console.error("Concurrency must be at least 1")
     process.exit(1)
+  }
+
+  if (argv.host !== undefined) {
+    if (typeof argv.host !== "string" || !argv.host.trim()) {
+      console.error("--host requires a single hostname or IP address")
+      process.exit(1)
+    }
+    argv.host = argv.host.trim()
   }
 
   if (argv.offline && argv.serve) {
@@ -604,8 +619,7 @@ export async function handleBuild(argv) {
       }
       throw err
     })
-    server.listen(argv.port)
-    const wss = new WebSocketServer({ port: argv.wsPort })
+    const wss = listenForPreview(server, argv)
     wss.on("error", (err) => {
       if (err.code === "EADDRINUSE") {
         console.error(
@@ -616,10 +630,15 @@ export async function handleBuild(argv) {
       throw err
     })
     wss.on("connection", (ws) => connections.push(ws))
+    await Promise.all([once(server, "listening"), once(wss, "listening")])
+
+    let host = argv.host ?? "localhost"
+    if (host === "0.0.0.0" || host === "::") host = "localhost"
+    if (isIPv6(host)) host = `[${host}]`
     console.log(
       styleText(
         "cyan",
-        `Started a Quartz server listening at http://localhost:${argv.port}${argv.baseDir}`,
+        `Started a Quartz server listening at http://${host}:${server.address().port}${argv.baseDir}`,
       ),
     )
   } else {

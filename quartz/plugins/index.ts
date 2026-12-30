@@ -26,7 +26,7 @@ export function getStaticResourcesFromPlugins(ctx: BuildCtx) {
 
   // if serving locally, listen for rebuilds and reload the page
   if (ctx.argv.serve) {
-    const wsHost = ctx.argv.remoteDevHost || "localhost"
+    const wsHost = ctx.argv.remoteDevHost || (ctx.argv.host ? "" : "localhost")
 
     staticResources.js.push({
       loadTime: "afterDOMReady",
@@ -35,7 +35,8 @@ export function getStaticResourcesFromPlugins(ctx: BuildCtx) {
         // the dev server speaks plain ws unless it sits behind a TLS proxy,
         // so follow the page instead of assuming
         const wsProtocol = window.location.protocol === "https:" ? "wss:" : "ws:"
-        const socket = new WebSocket(\`\${wsProtocol}//${wsHost}:${ctx.argv.wsPort}\`)
+        const wsHost = ${JSON.stringify(wsHost).replace(/</g, "\\u003c")} || window.location.hostname
+        const socket = new WebSocket(\`\${wsProtocol}//\${wsHost}:${ctx.argv.wsPort}\`)
         // reload(true) ensures resources like images and scripts are fetched again in firefox
         socket.addEventListener('message', () => document.location.reload(true))
       `,

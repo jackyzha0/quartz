@@ -108,6 +108,10 @@ export const BuildArgv = {
     default: "",
     describe: "base path to serve your local server on",
   },
+  host: {
+    string: true,
+    describe: "hostname or IP address to bind the preview and hot-reload servers to",
+  },
   port: {
     number: true,
     default: 8080,
@@ -121,8 +125,7 @@ export const BuildArgv = {
   remoteDevHost: {
     string: true,
     default: "",
-    describe:
-      "hostname to use for the hot-reload WebSocket connection if you are not developing on localhost",
+    describe: "override the hostname the browser uses for the hot-reload WebSocket",
   },
   bundleInfo: {
     boolean: true,

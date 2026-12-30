@@ -16,10 +16,11 @@ The `build` command transforms your Markdown content into a static HTML website.
 | `--output`        | `-o`      | The directory where the built site will be saved                                         | `public`            |
 | `--serve`         |           | Start a local development server                                                         | `false`             |
 | `--watch`         |           | Rebuild the site when files change                                                       | `false`             |
+| `--host`          |           | Address to bind both the development server and the hot-reload server to                 | All interfaces      |
 | `--port`          |           | The port for the development server                                                      | `8080`              |
 | `--wsPort`        |           | The port for the WebSocket hot-reload server                                             | `3001`              |
 | `--baseDir`       |           | Base path the development server serves the site under                                   | `""` (none)         |
-| `--remoteDevHost` |           | Hostname for the hot-reload WebSocket when not developing on localhost                   | `""` (`localhost`)  |
+| `--remoteDevHost` |           | Override the hostname the browser uses for the hot-reload WebSocket                      | [[#Hot Reloading]]  |
 | `--bundleInfo`    |           | Print an analysis of Quartz's own esbuild bundle (files and sizes) to the terminal       | `false`             |
 | `--concurrency`   | `-c`      | Number of worker threads that parse and render the content (see [[#Performance Tuning]]) | 1 per 10 files, ≤ 8 |
 | `--offline`       |           | Build a site that works opened from disk, without a server (see [[#Offline sites]])      | `false`             |
@@ -130,6 +131,16 @@ npx quartz build --serve
 
 The `--serve` flag starts a local web server. This server is intended for development and previewing only. It is not designed for production use. For information on how to deploy your site, see [[hosting]].
 
+By default, both servers listen on all network interfaces. To keep the preview and hot reload on your computer, bind them to the loopback address.
+
+```shell
+npx quartz build --serve --host 127.0.0.1
+```
+
+Open `http://127.0.0.1:8080` in your browser. For IPv6, use `--host ::1` and open `http://[::1]:8080`.
+
 ### Hot Reloading
 
 When running with `--serve`, Quartz automatically enables `--watch`. It uses a WebSocket connection (on the port specified by `--wsPort`) to notify your browser when a file has changed. The browser will then automatically refresh to show the latest version of your content.
+
+The browser connects to `localhost` by default or to the page's hostname when you pass `--host`. Use `--remoteDevHost` to override the WebSocket hostname without changing where the servers listen.
