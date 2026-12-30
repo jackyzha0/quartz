@@ -125,7 +125,8 @@ export const BuildArgv = {
   remoteDevHost: {
     string: true,
     default: "",
-    describe: "override the hostname the browser uses for the hot-reload WebSocket",
+    describe:
+      "hostname to use for the hot-reload WebSocket connection if you are not developing on localhost",
   },
   bundleInfo: {
     boolean: true,
