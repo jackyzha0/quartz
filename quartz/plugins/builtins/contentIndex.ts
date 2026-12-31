@@ -208,7 +208,7 @@ export function buildContentIndex(
       content: text ?? "",
       richContent:
         options.rssFullHtml && data.encrypted !== true
-          ? escapeHTML(toHtml(tree as Root, { allowDangerousHtml: true }))
+          ? toHtml(tree as Root, { allowDangerousHtml: true })
           : undefined,
       date: entryDate(data),
       description: (data.description as string | undefined) ?? "",
