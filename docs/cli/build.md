@@ -16,6 +16,7 @@ The `build` command transforms your Markdown content into a static HTML website.
 | `--output`        | `-o`      | The directory where the built site will be saved                                         | `public`            |
 | `--serve`         |           | Start a local development server                                                         | `false`             |
 | `--watch`         |           | Rebuild the site when files change                                                       | `false`             |
+| `--host`          |           | Address to bind both the development server and the hot-reload server to                 | All interfaces      |
 | `--port`          |           | The port for the development server                                                      | `8080`              |
 | `--wsPort`        |           | The port for the WebSocket hot-reload server                                             | `3001`              |
 | `--baseDir`       |           | Base path the development server serves the site under                                   | `""` (none)         |
@@ -129,6 +130,20 @@ npx quartz build --serve
 ## Development Server
 
 The `--serve` flag starts a local web server. This server is intended for development and previewing only. It is not designed for production use. For information on how to deploy your site, see [[hosting]].
+
+By default, both servers listen on all network interfaces. To keep the preview and hot reload on your computer, bind them to the loopback address.
+
+```shell
+npx quartz build --serve --host 127.0.0.1 --remoteDevHost 127.0.0.1
+```
+
+`--host` sets where both servers listen. The browser still connects to `localhost` for hot reload unless you set `--remoteDevHost`.
+
+For IPv6, use the bare address for `--host` and include brackets for `--remoteDevHost` because it forms part of the WebSocket URL.
+
+```shell
+npx quartz build --serve --host ::1 --remoteDevHost "[::1]"
+```
 
 ### Hot Reloading
 

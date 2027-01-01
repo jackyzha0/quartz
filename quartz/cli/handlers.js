@@ -10,6 +10,8 @@ import chokidar from "chokidar"
 import prettyBytes from "pretty-bytes"
 import { execSync, spawnSync } from "child_process"
 import { pathToFileURL } from "url"
+import { once } from "events"
+import { isIPv6 } from "net"
 import http from "http"
 import serveHandler from "serve-handler"
 import { WebSocketServer } from "ws"
@@ -333,6 +335,14 @@ export async function handleBuild(argv) {
     process.exit(1)
   }
 
+  if (argv.host !== undefined) {
+    if (typeof argv.host !== "string" || !argv.host.trim()) {
+      console.error("--host requires a single hostname or IP address")
+      process.exit(1)
+    }
+    argv.host = argv.host.trim()
+  }
+
   if (argv.offline && argv.serve) {
     console.error(
       "--offline builds a site to open from disk, and --serve serves one over HTTP: use one of them",
@@ -595,31 +605,42 @@ export async function handleBuild(argv) {
       return serve()
     })
 
-    server.on("error", (err) => {
-      if (err.code === "EADDRINUSE") {
-        console.error(
-          `Port ${argv.port} is already in use. Try a different port with --port <number>`,
-        )
+    const waitForListening = async (server, portError) => {
+      try {
+        await once(server, "listening")
+      } catch (err) {
+        if (err.code === "EADDRINUSE") {
+          console.error(portError)
+        } else if (err.syscall === "getaddrinfo") {
+          console.error(`Could not resolve --host "${argv.host}". Use a hostname or IP address.`)
+        } else if (argv.host && err.code === "EADDRNOTAVAIL") {
+          console.error(`Cannot listen on ${argv.host}. Use --host with a local address.`)
+        } else {
+          throw err
+        }
         process.exit(1)
       }
-      throw err
-    })
-    server.listen(argv.port)
-    const wss = new WebSocketServer({ port: argv.wsPort })
-    wss.on("error", (err) => {
-      if (err.code === "EADDRINUSE") {
-        console.error(
-          `WebSocket port ${argv.wsPort} is already in use. Try a different port with --wsPort <number>`,
-        )
-        process.exit(1)
-      }
-      throw err
-    })
+    }
+
+    server.listen(argv.port, argv.host)
+    await waitForListening(
+      server,
+      `Port ${argv.port} is already in use. Try a different port with --port <number>`,
+    )
+    const wss = new WebSocketServer({ port: argv.wsPort, host: argv.host })
     wss.on("connection", (ws) => connections.push(ws))
+    await waitForListening(
+      wss,
+      `WebSocket port ${argv.wsPort} is already in use. Try a different port with --wsPort <number>`,
+    )
+
+    let host = argv.host ?? "localhost"
+    if (host === "0.0.0.0" || host === "::") host = "localhost"
+    if (isIPv6(host)) host = `[${host}]`
     console.log(
       styleText(
         "cyan",
-        `Started a Quartz server listening at http://localhost:${argv.port}${argv.baseDir}`,
+        `Started a Quartz server listening at http://${host}:${server.address().port}${argv.baseDir}`,
       ),
     )
   } else {

@@ -108,6 +108,10 @@ export const BuildArgv = {
     default: "",
     describe: "base path to serve your local server on",
   },
+  host: {
+    string: true,
+    describe: "hostname or IP address to bind the preview and hot-reload servers to",
+  },
   port: {
     number: true,
     default: 8080,
