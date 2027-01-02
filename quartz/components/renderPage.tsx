@@ -18,6 +18,7 @@ import type { TreeTransform } from "../plugins/types"
 import type { BuildCtx } from "../util/ctx"
 import { READ_LATER_LIMIT } from "./scripts/readLaterStorage"
 import { READING_TRAIL_LIMIT } from "./scripts/readingTrailStorage"
+import { formatBasesDatesInHtml } from "../util/basesDates"
 
 interface RenderComponents {
   head: QuartzComponent
@@ -498,5 +499,5 @@ export function renderPage(
     </html>
   )
 
-  return "<!DOCTYPE html>\n" + render(doc)
+  return formatBasesDatesInHtml("<!DOCTYPE html>\n" + render(doc))
 }
