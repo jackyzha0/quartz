@@ -8,6 +8,7 @@ on:
     branches: [v5]
     paths:
       - .github/workflows/docker-build-push.yaml
+      - Dockerfile
       - quartz/**
   workflow_dispatch:
 
@@ -18,7 +19,7 @@ jobs:
     steps:
       - name: Set lowercase repository owner environment variable
         run: |
-          echo "OWNER_LOWERCASE=${OWNER,,}" >> ${GITHUB_ENV}
+          echo "OWNER_LOWERCASE=${OWNER,,}" >> "$GITHUB_ENV"
         env:
           OWNER: "${{ github.repository_owner }}"
       - uses: actions/checkout@v7
@@ -31,7 +32,6 @@ jobs:
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v4
         with:
-          install: true
           driver-opts: |
             image=moby/buildkit:master
             network=host

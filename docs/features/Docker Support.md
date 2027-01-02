@@ -23,6 +23,8 @@ docker run --rm -itp 8080:8080 -p 3001:3001 \
 
 Leave out the second `-v` to use Quartz's default configuration.
 
+The preview runs as the unprivileged `node` user (UID/GID 1000). Ensure the mounted notes and configuration can be read by that user; on hosts with a different UID, adjust the input permissions rather than running the preview as root. Generated output remains writable inside the container.
+
 > [!warning] Not to be used for production
 > Serve mode is intended for local previews only.
 > For production workloads, see the page on [[hosting]].
